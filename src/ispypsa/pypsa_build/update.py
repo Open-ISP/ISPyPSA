@@ -9,7 +9,10 @@ from ispypsa.pypsa_build.custom_constraints import (
     _add_custom_constraints,
     _add_custom_constraints_with_temporal_scope,
 )
-from ispypsa.pypsa_build.generators import _update_generators_availability_timeseries
+from ispypsa.pypsa_build.generators import (
+    _update_generators_availability_timeseries,
+    _update_generators_marginal_cost_timeseries,
+)
 from ispypsa.pypsa_build.links import _update_link_limit_timeseries
 
 
@@ -128,6 +131,11 @@ def update_network_timeseries(
         network._snapshots_data.index.name = "snapshot"
     network.set_investment_periods(snapshots["investment_periods"].unique())
     _update_generators_availability_timeseries(
+        network,
+        pypsa_friendly_input_tables["generators"],
+        pypsa_friendly_timeseries_location,
+    )
+    _update_generators_marginal_cost_timeseries(
         network,
         pypsa_friendly_input_tables["generators"],
         pypsa_friendly_timeseries_location,
