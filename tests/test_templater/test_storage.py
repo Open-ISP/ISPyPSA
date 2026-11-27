@@ -601,3 +601,27 @@ def test_process_and_merge_connection_cost(csv_str_to_df):
         match=r"Missing connection costs for the following batteries: \['Battery Storage \(2hrs storage\)'\]",
     ):
         _process_and_merge_connection_cost(storage_df, incomplete_costs)
+
+
+def test_process_and_merge_connection_cost_leaves_input_table_unchanged(
+    csv_str_to_df,
+):
+    """The IASR connection_costs_other table is also read by the non-VRE generator
+    templater, which converts it from $/kW to $/MW itself, so the battery templater
+    must leave it in $/kW."""
+    storage_df = csv_str_to_df("""
+        connection_cost_rez/_region_id,  connection_cost_technology
+        NSW,                             2__hr__Battery__Storage
+    """)
+    connection_costs_table = csv_str_to_df("""
+        Region,  2__hr__Battery__Storage
+        NSW,     55
+    """)
+
+    _process_and_merge_connection_cost(storage_df, connection_costs_table)
+
+    expected = csv_str_to_df("""
+        Region,  2__hr__Battery__Storage
+        NSW,     55
+    """)
+    pd.testing.assert_frame_equal(connection_costs_table, expected)
