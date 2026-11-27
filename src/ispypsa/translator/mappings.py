@@ -180,6 +180,7 @@ _VRE_BUILD_LIMIT_CUSTOM_CONSTRAINT_GROUPS = {
         constraint_filter_col="isp_resource_type",
         constraint_type="build_limit_mw",
         can_be_relaxed=False,
+        excluded_resource_types=[],
     ),
     "onshore_wind_resource_limits": dict(
         column_mapping={
@@ -192,6 +193,7 @@ _VRE_BUILD_LIMIT_CUSTOM_CONSTRAINT_GROUPS = {
         constraint_filter_col="isp_resource_type",
         constraint_type="resource_limit_mw",
         can_be_relaxed=True,
+        excluded_resource_types=[],
     ),
     "solar_resource_limits": dict(
         column_mapping={
@@ -203,6 +205,7 @@ _VRE_BUILD_LIMIT_CUSTOM_CONSTRAINT_GROUPS = {
         constraint_filter_col="carrier",
         constraint_type="resource_limit_mw",
         can_be_relaxed=True,
+        excluded_resource_types=[],
     ),
     "wind_and_solar_land_use_limits": dict(
         column_mapping={
@@ -214,6 +217,8 @@ _VRE_BUILD_LIMIT_CUSTOM_CONSTRAINT_GROUPS = {
         constraint_filter_col="carrier",
         constraint_type="build_limit_mw",
         can_be_relaxed=False,
+        # Offshore REZs have no land, so their wind land-use limit is 0.
+        excluded_resource_types=["WFX", "WFL"],
     ),
 }
 """ _VRE_BUILD_LIMIT_CUSTOM_CONSTRAINT_GROUPS
@@ -231,13 +236,16 @@ Dictionary structure:
         the values to set as the RHS of the constraint (column name in build_or_resource_limits df)
   - can_be_relaxed: Boolean indicating whether the constraint can be relaxed with penalty variables or not.
         Also defines whether or not to create dummy generators to relax the constraint.
+  - excluded_resource_types: isp_resource_type values of generators to leave out of the constraint,
+        even where they match constraint_filter_col. The land-use limits use this to leave out
+        offshore wind (WFX, WFL), which has carrier "Wind" but is capped by its own build limits.
 
 Constraint groups:
 - offshore_wind_build_limits: Hard build limit constraints on offshore wind (floating and fixed)
 - onshore_wind_resource_limits: Soft constraints on onshore wind resources (high and medium quality)
 - solar_resource_limits: Soft constraints on solar resources (including both solar thermal and PV)
 - wind_and_solar_land_use_limits: Hard build limit constraints for onshore wind and solar defined by
-        land use limits in each REZ.
+        land use limits in each REZ. Offshore wind is excluded.
 
 Used by _create_vre_build_limit_constraints() to generate the left-hand side, right-hand side,
 and dummy generators (for relaxable constraints) for the PyPSA custom constraints.

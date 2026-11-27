@@ -803,6 +803,57 @@ def test_create_vre_build_limit_constraints_offshore_wind(csv_str_to_df):
     assert dummy_generators is None
 
 
+def test_create_vre_build_limit_constraints_land_use_limit_excludes_offshore_wind(
+    csv_str_to_df,
+):
+    """The wind land-use limit applies to onshore wind only. Offshore REZs have a wind
+    land-use limit of 0, and offshore wind is capped by its own build limits instead."""
+    # The onshore and solar resource limits are blank, so they add no constraints.
+    renewable_energy_zones = csv_str_to_df("""
+        rez_id,  wind_generation_total_limits_mw_high,  wind_generation_total_limits_mw_medium,  solar_pv_plus_solar_thermal_limits_mw_solar,  wind_generation_total_limits_mw_offshore_floating,  wind_generation_total_limits_mw_offshore_fixed,  land_use_limits_mw_wind,  land_use_limits_mw_solar,  rez_resource_limit_violation_penalty_factor_$/mw
+        N10,     ,                                      ,                                        ,                                             1300,                                               750,                                             0.0,                      0.0,
+    """)
+    # Only wind_wh_n10_2025 (onshore) falls under the 0 MW land-use limit.
+    generators = csv_str_to_df("""
+        name,               bus,  carrier,  p_nom_extendable,  isp_resource_type
+        wind_wfl_n10_2025,  N10,  Wind,     True,              WFL
+        wind_wfx_n10_2030,  N10,  Wind,     True,              WFX
+        wind_wh_n10_2025,   N10,  Wind,     True,              WH
+    """)
+
+    lhs, rhs, _ = _create_vre_build_and_resource_limit_constraints(
+        renewable_energy_zones,
+        generators,
+        investment_periods=[2025, 2030],
+        wacc=0.07,
+        asset_lifetime=30,
+    )
+
+    expected_lhs = csv_str_to_df("""
+        constraint_name,       variable_name,      component,  attribute,  coefficient
+        N10_WFL_build_limit,   wind_wfl_n10_2025,  Generator,  p_nom,      1
+        N10_WFX_build_limit,   wind_wfx_n10_2030,  Generator,  p_nom,      1
+        N10_Wind_build_limit,  wind_wh_n10_2025,   Generator,  p_nom,      1
+    """)
+    pd.testing.assert_frame_equal(
+        lhs.sort_values("constraint_name").reset_index(drop=True),
+        expected_lhs,
+        check_dtype=False,
+    )
+
+    expected_rhs = csv_str_to_df("""
+        constraint_name,       rhs,     constraint_type
+        N10_WFL_build_limit,   1300.0,  <=
+        N10_WFX_build_limit,   750.0,   <=
+        N10_Wind_build_limit,  0.0,     <=
+    """)
+    pd.testing.assert_frame_equal(
+        rhs.sort_values("constraint_name").reset_index(drop=True),
+        expected_rhs,
+        check_dtype=False,
+    )
+
+
 def test_create_vre_build_limit_constraints_empty_inputs(csv_str_to_df):
     """Test with empty inputs."""
     # Empty inputs
