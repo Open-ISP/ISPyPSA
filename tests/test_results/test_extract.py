@@ -175,6 +175,7 @@ def test_extract_tabular_results(csv_str_to_df):
     assert "rez_transmission_flows" in result
     assert "isp_sub_region_transmission_flows" in result
     assert "nem_region_transmission_flows" in result
+    assert "snapshot_weights" in result
 
 
 def test_extract_tabular_results_includes_the_snapshot_weights_table(csv_str_to_df):

@@ -135,14 +135,9 @@ def extract_tabular_results(
     """Extract the results from the PyPSA network and return a dictionary of results.
 
     Extracts generation expansion, transmission expansion, dispatch, demand, and
-    transmission flow results from the solved PyPSA network.
-
-    The dispatch, demand and flow tables give a value in MW for each snapshot
-    the model was solved on. The "snapshot_weights" table gives the hours to
-    multiply those values by to get energy in MWh: each snapshot's length, and
-    the hours of its model year it stands for. Both are needed because
-    snapshots are of unequal length when tsam segments are used, and with
-    representative weeks each stands for many hours of the year.
+    transmission flow results from the solved PyPSA network, along with the
+    snapshot weights used to turn the dispatch, demand and flow values in MW
+    into energy in MWh (see `extract_snapshot_weights`).
 
     Examples:
         Perform required imports.
@@ -174,19 +169,6 @@ def extract_tabular_results(
         >>> generation_expansion = results["generation_expansion"]
         >>> transmission_flows = results["transmission_flows"]
 
-        Work out each generator's energy in MWh in each model year, by
-        weighting its dispatch in MW by the hours of its model year each
-        snapshot stands for.
-        >>> dispatch = results["generator_dispatch"].merge(
-        ...     results["snapshot_weights"], on=["investment_period", "timestep"]
-        ... )
-        >>> dispatch["energy_mwh"] = (
-        ...     dispatch["dispatch_mw"] * dispatch["hours_represented"]
-        ... )
-        >>> annual_energy = dispatch.groupby(["generator", "model_year"])[
-        ...     "energy_mwh"
-        ... ].sum()
-
         Write results to CSV files.
         >>> write_csvs(results, Path("outputs/results"))
 
@@ -194,11 +176,8 @@ def extract_tabular_results(
         network: The PyPSA network object.
         ispypsa_tables: Dictionary of ISPyPSA input tables (needed for regions mapping).
         snapshots: The PyPSA-friendly snapshots table of the model that was
-            solved, as returned by `create_pypsa_friendly_timeseries_inputs`:
-            the capacity expansion snapshots for a capacity expansion network,
-            the operational snapshots for a network updated with
-            `update_network_timeseries`. Its investment_periods, snapshots,
-            model_year and stores columns give the "snapshot_weights" table.
+            solved: `snapshots` for capacity expansion, `operational_snapshots`
+            for the operational model.
 
     Returns:
         A dictionary of results with the file name as the key and the results as the value.
