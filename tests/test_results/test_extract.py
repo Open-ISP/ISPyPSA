@@ -114,7 +114,7 @@ def test_extract_tabular_results_includes_all_expected_files():
     assert "nem_region_transmission_flows" in RESULTS_FILES
     assert "generator_dispatch" in RESULTS_FILES
     assert "demand" in RESULTS_FILES
-    assert "timesteps" in RESULTS_FILES
+    assert "snapshot_weights" in RESULTS_FILES
 
 
 def test_extract_tabular_results(csv_str_to_df):
@@ -177,7 +177,7 @@ def test_extract_tabular_results(csv_str_to_df):
     assert "nem_region_transmission_flows" in result
 
 
-def test_extract_tabular_results_includes_the_timesteps_table(csv_str_to_df):
+def test_extract_tabular_results_includes_the_snapshot_weights_table(csv_str_to_df):
     snapshots = csv_str_to_df("""
         investment_periods,  snapshots,            objective,  generators,  stores,  model_year
         2025,                2024-07-01 00:30:00,  2190.0,     2190.0,      0.5,     2025
@@ -194,7 +194,7 @@ def test_extract_tabular_results_includes_the_timesteps_table(csv_str_to_df):
     other_extractors = {
         file: MagicMock(return_value=pd.DataFrame())
         for file in RESULTS_FILES
-        if file != "timesteps"
+        if file != "snapshot_weights"
     }
     with (
         patch.dict("ispypsa.results.extract.RESULTS_FILES", other_extractors),
@@ -204,12 +204,13 @@ def test_extract_tabular_results_includes_the_timesteps_table(csv_str_to_df):
             network, {"sub_regions": sub_regions}, snapshots
         )
 
-    # Wiring only: the content is covered by the tests in test_timesteps.py.
-    assert list(results["timesteps"].columns) == [
+    # Wiring only: the content is covered by the tests in
+    # test_snapshot_weights.py.
+    assert list(results["snapshot_weights"].columns) == [
         "investment_period",
         "timestep",
         "model_year",
         "duration_hours",
         "hours_represented",
     ]
-    assert len(results["timesteps"]) == 2
+    assert len(results["snapshot_weights"]) == 2

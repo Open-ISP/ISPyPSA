@@ -2,10 +2,10 @@ import pandas as pd
 
 from ispypsa.data_fetch import read_csvs, write_csvs
 from ispypsa.pypsa_build import build_pypsa_network, update_network_timeseries
-from ispypsa.results.timesteps import extract_timesteps
+from ispypsa.results.snapshot_weights import extract_snapshot_weights
 
 
-def test_timesteps_are_weighted_within_their_model_year_not_investment_period(
+def test_snapshots_are_weighted_within_their_model_year_not_investment_period(
     csv_str_to_df,
 ):
     # The 2030 investment period covers the model years 2030 and 2031. Two
@@ -28,7 +28,7 @@ def test_timesteps_are_weighted_within_their_model_year_not_investment_period(
         2030,                2031-01-06 01:00:00,  1460.0,     1460.0,      0.5,     2031
     """)
 
-    result = extract_timesteps(snapshots)
+    result = extract_snapshot_weights(snapshots)
 
     expected = csv_str_to_df("""
         investment_period,  timestep,             model_year,  duration_hours,  hours_represented
@@ -43,11 +43,11 @@ def test_timesteps_are_weighted_within_their_model_year_not_investment_period(
     pd.testing.assert_frame_equal(result, expected)
 
 
-def test_timesteps_covering_the_whole_model_year_stand_for_their_own_length(
+def test_snapshots_covering_the_whole_model_year_stand_for_their_own_length(
     csv_str_to_df,
 ):
-    # Nothing in the model year is left out, so each timestep stands for
-    # exactly its own length. Two 4380 hour timesteps stand in for a full year
+    # Nothing in the model year is left out, so each snapshot stands for
+    # exactly its own length. Two 4380 hour snapshots stand in for a full year
     # of half-hours to keep the table short.
     snapshots = csv_str_to_df("""
         investment_periods,  snapshots,            objective,  generators,  stores,  model_year
@@ -55,7 +55,7 @@ def test_timesteps_covering_the_whole_model_year_stand_for_their_own_length(
         2025,                2025-07-01 00:00:00,  4380.0,     4380.0,      4380.0,  2025
     """)
 
-    result = extract_timesteps(snapshots)
+    result = extract_snapshot_weights(snapshots)
 
     expected = csv_str_to_df("""
         investment_period,  timestep,             model_year,  duration_hours,  hours_represented
@@ -66,7 +66,7 @@ def test_timesteps_covering_the_whole_model_year_stand_for_their_own_length(
     pd.testing.assert_frame_equal(result, expected)
 
 
-def test_timesteps_that_are_segments_of_unequal_length(csv_str_to_df):
+def test_snapshots_that_are_segments_of_unequal_length(csv_str_to_df):
     # Two hours of 2025 merged into a segment of one half-hour and a segment
     # of three, stamped with the time each ends. The second is three times as
     # long and stands for three times as much of the year. 2026 has a single
@@ -78,7 +78,7 @@ def test_timesteps_that_are_segments_of_unequal_length(csv_str_to_df):
         2026,                2025-07-01 01:00:00,  8760.0,     8760.0,      1.0,     2026
     """)
 
-    result = extract_timesteps(snapshots)
+    result = extract_snapshot_weights(snapshots)
 
     expected = csv_str_to_df("""
         investment_period,  timestep,             model_year,  duration_hours,  hours_represented
@@ -90,10 +90,10 @@ def test_timesteps_that_are_segments_of_unequal_length(csv_str_to_df):
     pd.testing.assert_frame_equal(result, expected)
 
 
-def test_timesteps_of_an_operational_model_match_the_updated_network(
+def test_snapshot_weights_of_an_operational_model_match_the_updated_network(
     csv_str_to_df, tmp_path
 ):
-    """Given the operational snapshots, the table describes the timesteps the
+    """Given the operational snapshots, the table describes the snapshots the
     network has after update_network_timeseries, not the capacity expansion
     ones it was built with."""
     demand_dir = tmp_path / "demand_traces"
@@ -158,7 +158,7 @@ def test_timesteps_of_an_operational_model_match_the_updated_network(
         network, pypsa_friendly_inputs, operational_snapshots, tmp_path
     )
 
-    result = extract_timesteps(operational_snapshots)
+    result = extract_snapshot_weights(operational_snapshots)
 
     # 02:00 was a 1.5 hour segment in the capacity expansion model. In the
     # operational model it is a half-hour like the rest.
@@ -172,7 +172,7 @@ def test_timesteps_of_an_operational_model_match_the_updated_network(
     expected["timestep"] = pd.to_datetime(expected["timestep"])
     pd.testing.assert_frame_equal(result, expected)
 
-    # The table's timesteps and lengths are the ones on the network.
+    # The table's snapshots and lengths are the ones on the network.
     network_lengths = network.snapshot_weightings["stores"].reset_index()
     network_lengths.columns = ["investment_period", "timestep", "duration_hours"]
     pd.testing.assert_frame_equal(
@@ -180,11 +180,11 @@ def test_timesteps_of_an_operational_model_match_the_updated_network(
     )
 
 
-def test_timesteps_merge_onto_dispatch_after_being_written_to_csv(
+def test_snapshot_weights_merge_onto_dispatch_after_being_written_to_csv(
     csv_str_to_df, tmp_path
 ):
     """The plot tasks read the results back from CSV, where timestep is text.
-    The timesteps table still has to match the other tables row for row."""
+    The snapshot_weights table still has to match the other tables row for row."""
     snapshots = csv_str_to_df("""
         investment_periods,  snapshots,            objective,  generators,  stores,  model_year
         2025,                2024-07-01 00:30:00,  2190.0,     2190.0,      0.5,     2025
@@ -199,12 +199,12 @@ def test_timesteps_merge_onto_dispatch_after_being_written_to_csv(
 
     results = {
         "generator_dispatch": dispatch,
-        "timesteps": extract_timesteps(snapshots),
+        "snapshot_weights": extract_snapshot_weights(snapshots),
     }
     write_csvs(results, tmp_path)
     results = read_csvs(tmp_path)
     result = results["generator_dispatch"].merge(
-        results["timesteps"], on=["investment_period", "timestep"]
+        results["snapshot_weights"], on=["investment_period", "timestep"]
     )
 
     expected = csv_str_to_df("""

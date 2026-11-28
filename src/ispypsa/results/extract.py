@@ -9,7 +9,7 @@ from ispypsa.results.generation import (
     extract_generation_expansion_results,
     extract_generator_dispatch,
 )
-from ispypsa.results.timesteps import extract_timesteps
+from ispypsa.results.snapshot_weights import extract_snapshot_weights
 from ispypsa.results.transmission import (
     _extract_raw_link_flows,
     extract_isp_sub_region_transmission_flows,
@@ -123,7 +123,7 @@ RESULTS_FILES = {
     "generation_expansion": extract_generation_expansion_results,
     "generator_dispatch": extract_generator_dispatch,
     "demand": extract_demand,
-    "timesteps": extract_timesteps,
+    "snapshot_weights": extract_snapshot_weights,
 }
 
 
@@ -137,11 +137,12 @@ def extract_tabular_results(
     Extracts generation expansion, transmission expansion, dispatch, demand, and
     transmission flow results from the solved PyPSA network.
 
-    The dispatch, demand and flow tables give a value in MW for each timestep.
-    The "timesteps" table gives each timestep's model year, its length and the
-    hours of its model year it stands for, which are needed to turn those
-    values into energy: timesteps are of unequal length when tsam segments are
-    used, and with representative weeks each stands for many hours of the year.
+    The dispatch, demand and flow tables give a value in MW for each snapshot
+    the model was solved on. The "snapshot_weights" table gives the hours to
+    multiply those values by to get energy in MWh: each snapshot's length, and
+    the hours of its model year it stands for. Both are needed because
+    snapshots are of unequal length when tsam segments are used, and with
+    representative weeks each stands for many hours of the year.
 
     Examples:
         Perform required imports.
@@ -175,9 +176,9 @@ def extract_tabular_results(
 
         Work out each generator's energy in MWh in each model year, by
         weighting its dispatch in MW by the hours of its model year each
-        timestep stands for.
+        snapshot stands for.
         >>> dispatch = results["generator_dispatch"].merge(
-        ...     results["timesteps"], on=["investment_period", "timestep"]
+        ...     results["snapshot_weights"], on=["investment_period", "timestep"]
         ... )
         >>> dispatch["energy_mwh"] = (
         ...     dispatch["dispatch_mw"] * dispatch["hours_represented"]
@@ -197,7 +198,7 @@ def extract_tabular_results(
             the capacity expansion snapshots for a capacity expansion network,
             the operational snapshots for a network updated with
             `update_network_timeseries`. Its investment_periods, snapshots,
-            model_year and stores columns give the "timesteps" table.
+            model_year and stores columns give the "snapshot_weights" table.
 
     Returns:
         A dictionary of results with the file name as the key and the results as the value.
@@ -220,11 +221,16 @@ def extract_tabular_results(
     # Extract first transmission flows to be used in other functions that require it.
     results["transmission_flows"] = extract_transmission_flows(network)
 
-    # The timesteps come from the snapshots table, not the network.
-    results["timesteps"] = extract_timesteps(snapshots)
+    # The snapshot weights come from the snapshots table, not the network.
+    results["snapshot_weights"] = extract_snapshot_weights(snapshots)
 
+    already_extracted = [
+        "transmission_flows",
+        "regions_and_zones_mapping",
+        "snapshot_weights",
+    ]
     for file, function in RESULTS_FILES.items():
-        if file in ["transmission_flows", "regions_and_zones_mapping", "timesteps"]:
+        if file in already_extracted:
             continue
 
         if file in geographic_transmission_functions:
