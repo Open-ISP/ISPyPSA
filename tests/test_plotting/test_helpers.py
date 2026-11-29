@@ -1,10 +1,13 @@
 import pandas as pd
+import plotly.graph_objects as go
 
 from ispypsa.plotting.helpers import (
     _add_interval_starts,
     _build_step_coordinates,
     _calculate_week_starting,
 )
+
+from .plot_test_helpers import drawn_areas_mwh
 
 
 def test_calculate_week_starting():
@@ -267,3 +270,23 @@ def test_build_step_coordinates_empty(csv_str_to_df):
         time,  value
     """)
     pd.testing.assert_frame_equal(result, expected, check_dtype=False)
+
+
+def test_drawn_areas_mwh_of_two_blocks_with_a_gap_between_them(csv_str_to_df):
+    # Two blocks of intervals with a gap between them, laid out as the points
+    # of a chart are: each block opens with a blank and then its first value,
+    # both at the time the block starts.
+    times = ["00:00", "00:00", "00:30", "02:00", "06:00", "06:00", "07:00", "09:00"]
+    x = pd.to_datetime(["2024-07-01 " + time for time in times])
+    y = [None, 100, 100, 300, None, 200, 200, 400]
+    figure = go.Figure(go.Scatter(x=x, y=y, name="Gas", line=dict(shape="vh")))
+
+    result = drawn_areas_mwh(figure)
+
+    # 100 MW x 0.5 h + 300 MW x 1.5 h in the first block, 200 MW x 1 h +
+    # 400 MW x 2 h in the second, and nothing in the gap from 02:00 to 06:00.
+    expected = csv_str_to_df("""
+        trace,  area_mwh
+        Gas,    1500.0
+    """)
+    pd.testing.assert_frame_equal(result, expected)

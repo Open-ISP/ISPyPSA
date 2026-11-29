@@ -3,11 +3,8 @@ from datetime import timedelta
 import numpy as np
 import pandas as pd
 
-# The plotly line shape the time-series traces are drawn with: "vh" holds each
-# point's value back to the point before it (a vertical move at the previous
-# point, then a horizontal one). The results stamp each value with the time its
-# interval ends, so this draws the value flat over its interval. See
-# _build_step_coordinates for the points the shape is used with.
+# Plotly line shape for a step chart: each value is drawn as a flat line running
+# back to the previous point.
 _STEP_LINE_SHAPE = "vh"
 
 
@@ -59,39 +56,33 @@ def _add_interval_starts(
 
 
 def _build_step_coordinates(series: pd.DataFrame, value_column: str) -> pd.DataFrame:
-    """Builds the points that draw each value of value_column as a flat step
-    over its interval, from interval_start to timestep.
+    """Builds the points plotly needs to draw each value of value_column as a
+    flat step over its interval, from interval_start to timestep.
 
-    A value in the results is a level held for the whole of its interval, and
-    is stamped with the time the interval ends. Joining the stamped points with
-    straight lines would show a ramp where the model has a flat block, so the
-    points are instead drawn with the "vh" line shape (_STEP_LINE_SHAPE), which
-    holds each point's value back to the point before it. That is right for
-    every interval that starts where the previous one ends. It leaves two cases
-    to handle, both at the start of a run (a stretch of intervals with no gap
-    in time between them): the run's first interval has no previous point to
-    be held back to, and the run before it must not be joined to it across the
-    gap, as happens between representative weeks.
+    The points are drawn with the "vh" line shape (_STEP_LINE_SHAPE), which
+    draws each value as a flat line running back to the previous point. One
+    point at the end of each interval is then enough, as long as the previous
+    point sits where the interval starts ("o" marks a point):
+
+        300 |        +-----------o
+            |        |
+        100 |  o-----o
+            +--+-----+-----------+--
+             00:00 00:30       02:00
+
+    The first interval of a run has no previous point at its start. A run is a
+    stretch of intervals with no gap in time between them, such as one
+    representative week. So each run gets two extra points at the
+    interval_start of its first interval:
+
+    - A blank, which stops the line being joined to the run before it across
+      the gap, and takes a stacked area down to zero there.
+    - The first interval's value, which gives that interval its width. This
+      is the point at 00:00 in the chart above.
 
     series has one row per interval, with the columns interval_start, timestep
-    and value_column. Returns a table of the points in drawing order, with the
-    columns:
-
-    - time: the x coordinate.
-    - value: the y coordinate.
-
-    The points are:
-
-    - For every interval, a point at its timestep holding its value. These are
-      the rows of series, so hovering over a chart shows the same timesteps and
-      values as the results tables.
-    - For the first interval of each run, two more points at its
-      interval_start. The first is blank, which breaks a line and takes a
-      stacked area down to zero across the gap. The second holds the
-      interval's value, which gives the interval its width.
-
-    The area under the drawn steps is then each value times the length of its
-    interval, which is the energy.
+    and value_column. Returns one row per point, in drawing order, with the
+    columns time (the x coordinate) and value (the y coordinate).
 
     I/O Example:
         series (value_column "flow_mw"):
