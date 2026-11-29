@@ -9,6 +9,7 @@ from ispypsa.results.generation import (
     extract_generation_expansion_results,
     extract_generator_dispatch,
 )
+from ispypsa.results.snapshot_weights import extract_snapshot_weights
 from ispypsa.results.transmission import (
     _extract_raw_link_flows,
     extract_isp_sub_region_transmission_flows,
@@ -122,17 +123,21 @@ RESULTS_FILES = {
     "generation_expansion": extract_generation_expansion_results,
     "generator_dispatch": extract_generator_dispatch,
     "demand": extract_demand,
+    "snapshot_weights": extract_snapshot_weights,
 }
 
 
 def extract_tabular_results(
     network: pypsa.Network,
     ispypsa_tables: dict[str, pd.DataFrame],
+    snapshots: pd.DataFrame,
 ) -> dict[str : pd.DataFrame]:
     """Extract the results from the PyPSA network and return a dictionary of results.
 
     Extracts generation expansion, transmission expansion, dispatch, demand, and
-    transmission flow results from the solved PyPSA network.
+    transmission flow results from the solved PyPSA network, along with the
+    snapshot weights used to turn the dispatch, demand and flow values in MW
+    into energy in MWh (see `extract_snapshot_weights`).
 
     Examples:
         Perform required imports.
@@ -143,9 +148,22 @@ def extract_tabular_results(
         Load ISPyPSA input tables (needed for regions mapping).
         >>> ispypsa_tables = read_csvs(Path("ispypsa_inputs"))
 
+        Load the snapshots the network was built with.
+        >>> pypsa_friendly_tables = read_csvs(
+        ...     Path("pypsa_friendly"), schemas="pypsa_friendly_tables"
+        ... )
+        >>> snapshots = pypsa_friendly_tables["snapshots"]
+
         After solving the network, extract the results.
         >>> network.optimize.solve_model(solver_name="highs")
-        >>> results = extract_tabular_results(network, ispypsa_tables)
+        >>> results = extract_tabular_results(network, ispypsa_tables, snapshots)
+
+        For an operational model, pass the operational snapshots the network
+        was updated with instead.
+        >>> operational_snapshots = pypsa_friendly_tables["operational_snapshots"]
+        >>> results = extract_tabular_results(
+        ...     network, ispypsa_tables, operational_snapshots
+        ... )
 
         Access specific result tables.
         >>> generation_expansion = results["generation_expansion"]
@@ -157,6 +175,9 @@ def extract_tabular_results(
     Args:
         network: The PyPSA network object.
         ispypsa_tables: Dictionary of ISPyPSA input tables (needed for regions mapping).
+        snapshots: The PyPSA-friendly snapshots table of the model that was
+            solved: `snapshots` for capacity expansion, `operational_snapshots`
+            for the operational model.
 
     Returns:
         A dictionary of results with the file name as the key and the results as the value.
@@ -179,8 +200,16 @@ def extract_tabular_results(
     # Extract first transmission flows to be used in other functions that require it.
     results["transmission_flows"] = extract_transmission_flows(network)
 
+    # The snapshot weights come from the snapshots table, not the network.
+    results["snapshot_weights"] = extract_snapshot_weights(snapshots)
+
+    already_extracted = [
+        "transmission_flows",
+        "regions_and_zones_mapping",
+        "snapshot_weights",
+    ]
     for file, function in RESULTS_FILES.items():
-        if file in ["transmission_flows", "regions_and_zones_mapping"]:
+        if file in already_extracted:
             continue
 
         if file in geographic_transmission_functions:

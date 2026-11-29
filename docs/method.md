@@ -143,7 +143,9 @@ times as needed.
 
 Temporal aggregation is used condense the temporal representation of time varying quantities
 within the model to improve computational tractability while retaining good representation of
-their characteristics:
+their characteristics. The model is solved over a sequence of snapshots. A snapshot is either
+a single time interval at the configured resolution or, when [segments](#segments) are used,
+several consecutive intervals merged into one.
 
 - If no temporal aggregation is specified then a full half hourly representation is retained for
 each year.
@@ -224,6 +226,18 @@ config input. The operational phase is solved in windows of a fixed number of in
 assumes every interval is the same length.
 - The table recording which time intervals each segment replaced is saved next to the
 snapshots table, as `snapshot_map.csv`. It has no rows when segments are not used.
+- The results give a value in MW for each snapshot. The `snapshot_weights` results table gives
+the hours to multiply those values by to get energy in MWh. It has one row per snapshot, with
+two weights:
+    - `duration_hours`: the length of the snapshot. MW times this gives the energy in the
+    modelled intervals alone.
+    - `hours_represented`: the hours of the model year the snapshot stands for, which is its
+    length scaled up so the snapshots of each model year add up to 8760. MW times this,
+    summed over a model year, gives that year's energy. This is not PyPSA's own snapshot
+    weighting, which is scaled to each investment period and not to each model year.
+- Merge the table onto a results table on `investment_period` and `timestep`, the two columns
+that identify a snapshot. Segments differ in length, so summing or averaging MW values
+without a weight treats a one hour segment and an eight hour segment alike.
 
 ## Capacity expansion
 
