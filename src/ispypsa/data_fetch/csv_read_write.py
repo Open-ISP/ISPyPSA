@@ -10,7 +10,7 @@ _SCHEMAS_DIRECTORY = Path(__file__).parent.parent / "validation" / "schemas"
 def read_csvs(
     directory: Path | str,
     schemas: Literal["pypsa_friendly_tables"] | None = None,
-) -> dict[str : pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """Read all the CSVs in a directory into a dictionary with filenames (without csv
     extension) as keys.
 
@@ -125,7 +125,7 @@ def _convert_text_to_schema_type(text: pd.Series, column_schema: dict) -> pd.Ser
     return text
 
 
-def write_csvs(data_dict: dict[str : pd.DataFrame], directory: Path | str):
+def write_csvs(data_dict: dict[str, pd.DataFrame], directory: Path | str):
     """Write all pd.DataFrames in a dictionary with filenames as keys (without csv extension)
     to CSVs.
 

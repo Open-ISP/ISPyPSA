@@ -967,7 +967,7 @@ def create_pypsa_friendly_ecaa_generator_timeseries(
         ecaa_generators: `ISPyPSA` formatted pd.DataFrame detailing the ECAA generators.
         trace_data_path: Path to directory containing trace data parsed by
             isp-trace-parser
-        reference_year_mapping: dict[int: int], mapping model years to trace data
+        reference_year_mapping: dict[int, int], mapping model years to trace data
             reference years
         generator_types: List[Literal['solar', 'wind']], which types of generator to
             translate trace data for.
@@ -1044,7 +1044,7 @@ def create_pypsa_friendly_new_entrant_generator_timeseries(
             isp-trace-parser
         pypsa_inputs_path: Path to directory where input translated to pypsa format will
             be saved
-        reference_year_mapping: dict[int: int], mapping model years to trace data
+        reference_year_mapping: dict[int, int], mapping model years to trace data
             reference years
         generator_types: List[Literal['solar', 'wind']], which types of generator to
             translate trace data for.

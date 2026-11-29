@@ -131,7 +131,7 @@ def extract_tabular_results(
     network: pypsa.Network,
     ispypsa_tables: dict[str, pd.DataFrame],
     snapshots: pd.DataFrame,
-) -> dict[str : pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """Extract the results from the PyPSA network and return a dictionary of results.
 
     Extracts generation expansion, transmission expansion, dispatch, demand, and

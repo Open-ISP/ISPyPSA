@@ -26,7 +26,7 @@ def load_manually_extracted_tables(
             used to create the template.
 
     Returns:
-        dict[str: `pd.DataFrame`]
+        dict[str, `pd.DataFrame`]
     """
     path_to_tables = (
         Path(__file__).parent

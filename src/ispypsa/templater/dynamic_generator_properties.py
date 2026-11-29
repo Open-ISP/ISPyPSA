@@ -247,7 +247,7 @@ def _template_seasonal_ratings(
 
 
 def _template_new_entrant_build_costs(
-    iasr_tables: dict[str : pd.DataFrame], scenario: str
+    iasr_tables: dict[str, pd.DataFrame], scenario: str
 ) -> pd.DataFrame:
     """Creates a new entrants build cost template
 
@@ -291,7 +291,7 @@ def _template_new_entrant_build_costs(
 
 
 def _template_biomass_prices(
-    iasr_tables: dict[str : pd.DataFrame], scenario: str
+    iasr_tables: dict[str, pd.DataFrame], scenario: str
 ) -> pd.DataFrame:
     """Creates a new entrant biomass prices template
 
@@ -332,7 +332,7 @@ def _template_biomass_prices(
 
 
 def _template_h2_gpg_emissions_reduction_factors(
-    iasr_tables: dict[str : pd.DataFrame], scenario: str
+    iasr_tables: dict[str, pd.DataFrame], scenario: str
 ) -> pd.DataFrame:
     """Creates an emissions reduction factor template for H2 GPG plants SA Hydrogen
     Turbine and Kogan Gas.
@@ -427,7 +427,7 @@ def _template_biom_gpg_emissions_reduction_factors(
 
 
 def _template_new_entrant_wind_and_solar_connection_costs(
-    iasr_tables: dict[str : pd.DataFrame], scenario: str
+    iasr_tables: dict[str, pd.DataFrame], scenario: str
 ) -> pd.DataFrame:
     """Creates a new entrant wind and solar connection cost template
 
