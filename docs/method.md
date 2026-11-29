@@ -105,8 +105,8 @@ generation data are defined using the `reference_year_cycle` options in the conf
 reference years](#reference-years).
 - The time varying quantity of generation at each node is also dependent on the model year.
 AEMO publishes generation data for every year in modelling horizon for each reference year.
-- Other non-VRE generation is currently modelled under static output limits set by each generator's
-maximum capacity `maximum_capacity_mw` and minimum stable generation `minimum_load_mw` or `minimum_stable_level_%` (where defined).
+- Other non-VRE generation is currently limited only by each generator's maximum capacity
+`maximum_capacity_mw`.
 - Generator dispatch is optimised at each snapshot to meet demand at the lowest cost while meeting
 the output constraints described above.
 

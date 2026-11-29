@@ -94,9 +94,6 @@ def _translate_ecaa_generators(
         lambda gen_name: _snakecase_string(re.sub(r"[/\\]", " ", gen_name))
     )
 
-    ecaa_generators = ecaa_generators
-    # p_min_pu -> convert minimum_load_mw values to be per unit
-    ecaa_generators["minimum_load_mw"] /= ecaa_generators["maximum_capacity_mw"]
     ecaa_generators["p_nom_extendable"] = False
     ecaa_generators["capital_cost"] = 0.0
 
@@ -205,9 +202,6 @@ def _translate_new_entrant_generators(
 
     # add a p_nom column set to 0.0 for all new entrants:
     gen_df_with_capital_costs["p_nom"] = 0.0
-
-    # Convert p_min_pu from percentage to float between 0-1:
-    gen_df_with_capital_costs["minimum_stable_level_%"] /= 100.0
     gen_df_with_capital_costs["p_nom_extendable"] = True
 
     # filter and rename columns to PyPSA format

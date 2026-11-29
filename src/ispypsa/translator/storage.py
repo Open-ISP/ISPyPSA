@@ -189,7 +189,6 @@ def _translate_new_entrant_batteries(
     # add a p_nom column set to 0.0 for all new entrants:
     battery_df_with_capital_costs["p_nom"] = 0.0
 
-    # Convert p_min_pu from percentage to float between 0-1:
     battery_df_with_capital_costs["p_nom_extendable"] = True
 
     # filter and rename columns to PyPSA format

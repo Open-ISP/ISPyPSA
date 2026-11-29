@@ -47,12 +47,13 @@ def test_translate_ecaa_generators(csv_str_to_df, translated_generator_column_or
     # Call the function under test
     result = _translate_ecaa_generators(ispypsa_tables, investment_periods)
 
-    # Define expected output
+    # Define expected output. Bayswater and Tallawarra have a minimum load, but it
+    # isn't translated to p_min_pu.
     expected_output_csv = """
-    name,        p_nom,  p_min_pu,  build_year,  carrier,      lifetime,  isp_fuel_cost_mapping,  isp_vom_$/mwh_sent_out,  isp_heat_rate_gj/mwh,  bus,   marginal_cost,  p_nom_extendable,  capital_cost,  isp_technology_type,     isp_rez_id
-    Bayswater,   660.0,  0.227,     2024,        Black__Coal,  7.0,       Bayswater,              2.5,                     9.8,                   CNSW,  bayswater,      False,             0.0,           Steam__Sub__Critical,    NaN
-    Borumba,     200.0,  0.0,       2030,        Hydro,        Infinity,  Hydro,                  0.0,                     0.0,                   SQ,    borumba,        False,             0.0,           Pumped__Hydro,           NaN
-    Tallawarra,  420.0,  0.405,     2024,        Gas,          15.0,      Tallawarra,             3.5,                     7.2,                   SNSW,  tallawarra,     False,             0.0,           CCGT,                    NaN
+    name,        p_nom,  build_year,  carrier,      lifetime,  isp_fuel_cost_mapping,  isp_vom_$/mwh_sent_out,  isp_heat_rate_gj/mwh,  bus,   marginal_cost,  p_nom_extendable,  capital_cost,  isp_technology_type,     isp_rez_id
+    Bayswater,   660.0,  2024,        Black__Coal,  7.0,       Bayswater,              2.5,                     9.8,                   CNSW,  bayswater,      False,             0.0,           Steam__Sub__Critical,    NaN
+    Borumba,     200.0,  2030,        Hydro,        Infinity,  Hydro,                  0.0,                     0.0,                   SQ,    borumba,        False,             0.0,           Pumped__Hydro,           NaN
+    Tallawarra,  420.0,  2024,        Gas,          15.0,      Tallawarra,             3.5,                     7.2,                   SNSW,  tallawarra,     False,             0.0,           CCGT,                    NaN
     """
     expected_output = csv_str_to_df(expected_output_csv)
     expected_output = expected_output.replace("Infinity", np.inf)
@@ -176,7 +177,8 @@ def test_translate_new_entrant_generators(
     # Call the function under test
     result = _translate_new_entrant_generators(ispypsa_tables, investment_periods, wacc)
 
-    # Define expected output
+    # Define expected output. The CCGT's 45% minimum stable level isn't translated to
+    # p_min_pu.
     expected_output = pd.DataFrame(
         {
             "name": [
@@ -187,7 +189,6 @@ def test_translate_new_entrant_generators(
             "p_nom": [0.0, 0.0, 0.0],
             # "p_nom_mod": [50, 0.0, 0.0],
             # "p_nom_max": [400, np.inf, np.inf],
-            "p_min_pu": [0.45, 0.0, 0.0],
             "build_year": [2025, 2025, 2025],
             "carrier": ["Gas", "Solar", "Wind"],
             "lifetime": [40, 30, 30],
