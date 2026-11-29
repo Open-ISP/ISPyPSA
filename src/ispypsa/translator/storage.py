@@ -97,8 +97,8 @@ def _translate_ecaa_batteries(
     for col in efficiency_cols:
         ecaa_batteries_pypsa_format[col] /= 100
 
-    # For all batteries set cyclic_state_of_charge to True
-    ecaa_batteries_pypsa_format["cyclic_state_of_charge"] = True
+    # Cycle each battery's state of charge within each investment period
+    ecaa_batteries_pypsa_format["cyclic_state_of_charge_per_period"] = True
 
     columns_in_order = [
         col
@@ -203,8 +203,8 @@ def _translate_new_entrant_batteries(
     for col in efficiency_cols:
         new_entrant_batteries_pypsa_format[col] /= 100
 
-    # For all batteries set cyclic_state_of_charge to True
-    new_entrant_batteries_pypsa_format["cyclic_state_of_charge"] = True
+    # Cycle each battery's state of charge within each investment period
+    new_entrant_batteries_pypsa_format["cyclic_state_of_charge_per_period"] = True
 
     columns_in_order = [
         col

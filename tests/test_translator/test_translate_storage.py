@@ -57,7 +57,7 @@ def test_translate_ecaa_batteries_basic(csv_str_to_df):
     assert "bus" in result.columns  # check this separately (not in mapping)
     assert not result["p_nom_extendable"].any()  # All should be False
     assert (result["capital_cost"] == 0.0).all()  # All should be 0.0
-    assert all(result["cyclic_state_of_charge"])  # All should be True
+    assert all(result["cyclic_state_of_charge_per_period"])  # All should be True
 
     # Check that no extra columns were added:
     extra_cols = set(result.columns) - set(_BATTERY_ATTRIBUTE_ORDER)
@@ -138,7 +138,7 @@ def test_translate_ecaa_batteries_lifetime_calculation(csv_str_to_df):
     # Battery3 should be filtered out (closure_year < investment_period)
     # build_year now clipped so earliest possible build year is investment_period[0], i.e. 2025 here
     expected_result_csv = """
-    name,       bus,    p_nom,      p_nom_extendable,   carrier,    max_hours,  capital_cost,   build_year, lifetime,   cyclic_state_of_charge, efficiency_store,   efficiency_dispatch,    isp_resource_type,      isp_rez_id
+    name,       bus,    p_nom,      p_nom_extendable,   carrier,    max_hours,  capital_cost,   build_year, lifetime,   cyclic_state_of_charge_per_period, efficiency_store,   efficiency_dispatch,    isp_resource_type,      isp_rez_id
     Battery1,   CNSW,   100.0,      False,              Battery,    4,          0.0,            2025,       15,         True,                   0.95,               0.95,                   Battery__Storage__4h,
     Battery2,   CNSW,   200.0,      False,              Battery,    2,          0.0,            2025,       20,         True,                   0.90,               0.90,                   Battery__Storage__2h,
     """
@@ -198,7 +198,7 @@ def test_translate_new_entrant_batteries_basic(csv_str_to_df, sample_ispypsa_tab
     assert "bus" in result.columns  # check this separately (it's not in mapping)
     assert result["p_nom_extendable"].all()  # All should be True
     assert len(result) == 2
-    assert all(result["cyclic_state_of_charge"])  # All should be True
+    assert all(result["cyclic_state_of_charge_per_period"])  # All should be True
 
 
 def test_translate_new_entrant_batteries_regional_granularity(

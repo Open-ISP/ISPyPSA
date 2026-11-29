@@ -104,7 +104,7 @@ _BATTERY_ATTRIBUTE_ORDER = [
     "capital_cost",
     "build_year",
     "lifetime",
-    "cyclic_state_of_charge",
+    "cyclic_state_of_charge_per_period",
     "efficiency_store",
     "efficiency_dispatch",
     "isp_resource_type",
