@@ -321,7 +321,7 @@ def test_plot_flows(csv_str_to_df):
     REZ2,     rez_no_limit, 2030,              0,                   0
     """
 
-    timesteps_csv = """
+    snapshot_weights_csv = """
     investment_period, timestep,            duration_hours
     2030,              2030-01-01 00:00:00, 24.0
     2030,              2030-01-02 00:00:00, 24.0
@@ -329,9 +329,9 @@ def test_plot_flows(csv_str_to_df):
 
     flows = csv_str_to_df(flows_csv)
     transmission_expansion = csv_str_to_df(transmission_expansion_csv)
-    timesteps = csv_str_to_df(timesteps_csv)
+    snapshot_weights = csv_str_to_df(snapshot_weights_csv)
 
-    result = plot_flows(flows, transmission_expansion, timesteps)
+    result = plot_flows(flows, transmission_expansion, snapshot_weights)
 
     # Structure check
     # Link1 2030-01-01 is Tuesday, so week starting is Monday 2029-12-31
@@ -391,14 +391,14 @@ def test_plot_flows_draws_the_energy_of_unequal_segments(csv_str_to_df):
         isp_name,  isp_type,   investment_period,  forward_capacity_mw,  reverse_capacity_mw
         Link1,     flow_path,  2025,               500,                  -450
     """)
-    timesteps = csv_str_to_df("""
+    snapshot_weights = csv_str_to_df("""
         investment_period,  timestep,             duration_hours
         2025,               2024-07-01 00:30:00,  0.5
         2025,               2024-07-01 02:00:00,  1.5
         2025,               2024-07-01 06:00:00,  4.0
     """)
 
-    result = plot_flows(flows, transmission_expansion, timesteps)
+    result = plot_flows(flows, transmission_expansion, snapshot_weights)
 
     # Flow: 100 x 0.5 - 200 x 1.5 + 300 x 4 = 950. The segments cover six
     # hours, so the limits give 500 x 6 = 3000 and -450 x 6 = -2700. Joining

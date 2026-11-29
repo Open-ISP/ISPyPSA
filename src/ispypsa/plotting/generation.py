@@ -478,7 +478,7 @@ def _create_plotly_figure(
 def plot_dispatch(
     dispatch: pd.DataFrame,
     demand: pd.DataFrame,
-    timesteps: pd.DataFrame,
+    snapshot_weights: pd.DataFrame,
     regions_and_zones_mapping: pd.DataFrame | None = None,
     geography_level: Literal["nem_region_id", "isp_sub_region_id"] | None = None,
     transmission_flows: pd.DataFrame | None = None,
@@ -490,7 +490,7 @@ def plot_dispatch(
     creates separate charts per node with transmission flows.
 
     Each value is drawn as a flat step over the interval ending at its timestep,
-    whose length is the timestep's duration_hours, so the area under a trace is
+    whose length is the snapshot's duration_hours, so the area under a trace is
     its energy.
 
     Args:
@@ -498,7 +498,8 @@ def plot_dispatch(
             Expected columns: generator, node, fuel_type, investment_period, timestep, dispatch_mw
         demand: Demand data from extract_demand().
             Expected columns: load, node, investment_period, timestep, demand_mw
-        timesteps: The length of each timestep from extract_timesteps().
+        snapshot_weights: The length of each snapshot from
+            extract_snapshot_weights().
             Expected columns: investment_period, timestep, duration_hours
         regions_and_zones_mapping: Geographic mapping from extract_regions_and_zones_mapping().
             Required if geography_level is specified.
@@ -531,14 +532,16 @@ def plot_dispatch(
     demand_prepared = prepare_demand_data(
         demand, regions_and_zones_mapping, geography_level
     )
-    dispatch_prepared = _add_interval_starts(dispatch_prepared, timesteps)
-    demand_prepared = _add_interval_starts(demand_prepared, timesteps)
+    dispatch_prepared = _add_interval_starts(dispatch_prepared, snapshot_weights)
+    demand_prepared = _add_interval_starts(demand_prepared, snapshot_weights)
 
     if geography_level is not None:
         transmission_prepared = _prepare_transmission_data(
             transmission_flows, geography_level
         )
-        transmission_prepared = _add_interval_starts(transmission_prepared, timesteps)
+        transmission_prepared = _add_interval_starts(
+            transmission_prepared, snapshot_weights
+        )
         group_cols = ["node", "investment_period", "week_starting"]
     else:
         group_cols = ["investment_period", "week_starting"]

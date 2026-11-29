@@ -235,14 +235,14 @@ def prepare_flow_data(
 def plot_flows(
     flows: pd.DataFrame,
     transmission_expansion: pd.DataFrame,
-    timesteps: pd.DataFrame,
+    snapshot_weights: pd.DataFrame,
 ) -> dict[str, dict]:
     """Plot the time varying flows for all transmission lines.
 
     Plot the flows for each transmission line for each week separately.
 
     Each flow is drawn as a flat step over the interval ending at its timestep,
-    whose length is the timestep's duration_hours, so the area under the flow
+    whose length is the snapshot's duration_hours, so the area under the flow
     is the energy transferred.
 
     Args:
@@ -250,7 +250,8 @@ def plot_flows(
             Expected columns: isp_name, investment_period, timestep, flow
         transmission_expansion: The transmission expansion dataframe.
             Expected columns: isp_name, isp_type, investment_period, forward_capacity_mw, reverse_capacity_mw
-        timesteps: The length of each timestep from extract_timesteps().
+        snapshot_weights: The length of each snapshot from
+            extract_snapshot_weights().
             Expected columns: investment_period, timestep, duration_hours
 
     Returns:
@@ -270,7 +271,7 @@ def plot_flows(
     plots = {}
 
     flows = prepare_flow_data(flows, transmission_expansion)
-    flows = _add_interval_starts(flows, timesteps)
+    flows = _add_interval_starts(flows, snapshot_weights)
 
     # Group by isp_type, isp_name, investment_period, and week_starting
     grouped = flows.groupby(

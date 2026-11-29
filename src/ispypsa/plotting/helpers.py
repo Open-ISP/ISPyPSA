@@ -23,9 +23,11 @@ def _calculate_week_starting(timesteps: pd.Series) -> pd.Series:
     return (timesteps - timedelta(seconds=1)).dt.to_period("W").dt.start_time.dt.date
 
 
-def _add_interval_starts(table: pd.DataFrame, timesteps: pd.DataFrame) -> pd.DataFrame:
+def _add_interval_starts(
+    table: pd.DataFrame, snapshot_weights: pd.DataFrame
+) -> pd.DataFrame:
     """Adds the time each row's interval starts: its timestep less the
-    timestep's duration_hours in the timesteps results table.
+    snapshot's duration_hours in the snapshot_weights results table.
 
     The duration is rounded to the second, so that a length such as a third of
     an hour, which has no exact value in hours, still gives a start equal to
@@ -37,7 +39,7 @@ def _add_interval_starts(table: pd.DataFrame, timesteps: pd.DataFrame) -> pd.Dat
             2025               2024-07-01 00:30:00  100
             2025               2024-07-01 02:00:00  300
 
-        timesteps:
+        snapshot_weights:
             investment_period  timestep             duration_hours
             2025               2024-07-01 00:30:00  0.5
             2025               2024-07-01 02:00:00  1.5
@@ -47,9 +49,10 @@ def _add_interval_starts(table: pd.DataFrame, timesteps: pd.DataFrame) -> pd.Dat
             2025               2024-07-01 00:30:00  100      2024-07-01 00:00:00
             2025               2024-07-01 02:00:00  300      2024-07-01 00:30:00
     """
-    timesteps = timesteps[["investment_period", "timestep", "duration_hours"]].copy()
-    timesteps["timestep"] = pd.to_datetime(timesteps["timestep"])
-    table = table.merge(timesteps, on=["investment_period", "timestep"])
+    weights = snapshot_weights[["investment_period", "timestep", "duration_hours"]]
+    weights = weights.copy()
+    weights["timestep"] = pd.to_datetime(weights["timestep"])
+    table = table.merge(weights, on=["investment_period", "timestep"])
     duration = pd.to_timedelta(table["duration_hours"], unit="h").dt.round("s")
     table["interval_start"] = table["timestep"] - duration
     return table.drop(columns="duration_hours")

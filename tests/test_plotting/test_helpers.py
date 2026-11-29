@@ -61,17 +61,17 @@ def test_add_interval_starts(csv_str_to_df):
         """,
         parse_dates=["timestep"],
     )
-    # As read back from timesteps.csv: timestep is text, and the table has
+    # As read back from snapshot_weights.csv: timestep is text, and the table has
     # columns the plots don't use. A third of an hour has no exact value in
     # hours, and still gives a start on the minute.
-    timesteps = csv_str_to_df("""
-        investment_period,  timestep,             duration_hours,      represented_hours_per_year
+    snapshot_weights = csv_str_to_df("""
+        investment_period,  timestep,             duration_hours,      hours_represented
         2025,               2024-07-01 00:30:00,  0.5,                 2190.0
         2025,               2024-07-01 02:00:00,  1.5,                 6570.0
         2030,               2029-07-01 00:20:00,  0.3333333333333333,  8760.0
     """)
 
-    result = _add_interval_starts(table, timesteps)
+    result = _add_interval_starts(table, snapshot_weights)
 
     expected = csv_str_to_df(
         """
@@ -86,7 +86,7 @@ def test_add_interval_starts(csv_str_to_df):
 
 
 _TABLE_COLUMNS = ["investment_period", "timestep", "flow_mw"]
-_TIMESTEPS_COLUMNS = ["investment_period", "timestep", "duration_hours"]
+_SNAPSHOT_WEIGHTS_COLUMNS = ["investment_period", "timestep", "duration_hours"]
 
 
 def _empty_table():
@@ -98,12 +98,12 @@ def _empty_table():
 
 def test_add_interval_starts_empty_table(csv_str_to_df):
     table = _empty_table()
-    timesteps = csv_str_to_df("""
+    snapshot_weights = csv_str_to_df("""
         investment_period,  timestep,             duration_hours
         2025,               2024-07-01 00:30:00,  0.5
     """)
 
-    result = _add_interval_starts(table, timesteps)
+    result = _add_interval_starts(table, snapshot_weights)
 
     expected = csv_str_to_df("""
         investment_period,  timestep,  flow_mw,  interval_start
@@ -111,7 +111,7 @@ def test_add_interval_starts_empty_table(csv_str_to_df):
     pd.testing.assert_frame_equal(result, expected, check_dtype=False)
 
 
-def test_add_interval_starts_empty_timesteps(csv_str_to_df):
+def test_add_interval_starts_empty_snapshot_weights(csv_str_to_df):
     table = csv_str_to_df(
         """
         investment_period,  timestep,             flow_mw
@@ -119,9 +119,9 @@ def test_add_interval_starts_empty_timesteps(csv_str_to_df):
         """,
         parse_dates=["timestep"],
     )
-    timesteps = pd.DataFrame(columns=_TIMESTEPS_COLUMNS)
+    snapshot_weights = pd.DataFrame(columns=_SNAPSHOT_WEIGHTS_COLUMNS)
 
-    result = _add_interval_starts(table, timesteps)
+    result = _add_interval_starts(table, snapshot_weights)
 
     expected = csv_str_to_df("""
         investment_period,  timestep,  flow_mw,  interval_start
@@ -131,9 +131,9 @@ def test_add_interval_starts_empty_timesteps(csv_str_to_df):
 
 def test_add_interval_starts_both_empty(csv_str_to_df):
     table = _empty_table()
-    timesteps = pd.DataFrame(columns=_TIMESTEPS_COLUMNS)
+    snapshot_weights = pd.DataFrame(columns=_SNAPSHOT_WEIGHTS_COLUMNS)
 
-    result = _add_interval_starts(table, timesteps)
+    result = _add_interval_starts(table, snapshot_weights)
 
     expected = csv_str_to_df("""
         investment_period,  timestep,  flow_mw,  interval_start

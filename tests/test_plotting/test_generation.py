@@ -153,7 +153,7 @@ def test_plot_dispatch_with_geography(csv_str_to_df):
     RegionA,       2024,              2024-01-01 12:00:00,  10,         20,         -10
     """
 
-    timesteps_csv = """
+    snapshot_weights_csv = """
     investment_period, timestep,             duration_hours
     2024,              2024-01-01 12:00:00,  0.5
     """
@@ -162,12 +162,12 @@ def test_plot_dispatch_with_geography(csv_str_to_df):
     dispatch = csv_str_to_df(dispatch_csv)
     demand = csv_str_to_df(demand_csv)
     transmission_flows = csv_str_to_df(transmission_csv)
-    timesteps = csv_str_to_df(timesteps_csv)
+    snapshot_weights = csv_str_to_df(snapshot_weights_csv)
 
     result = plot_dispatch(
         dispatch,
         demand,
-        timesteps,
+        snapshot_weights,
         regions_and_zones_mapping,
         geography_level="nem_region_id",
         transmission_flows=transmission_flows,
@@ -212,7 +212,7 @@ def test_plot_dispatch_system_level(csv_str_to_df):
     SubB, Load2, 2024,              2024-01-01 13:00:00,  70
     """
 
-    timesteps_csv = """
+    snapshot_weights_csv = """
     investment_period, timestep,             duration_hours
     2024,              2024-01-01 12:00:00,  1.0
     2024,              2024-01-01 13:00:00,  1.0
@@ -220,9 +220,9 @@ def test_plot_dispatch_system_level(csv_str_to_df):
 
     dispatch = csv_str_to_df(dispatch_csv)
     demand = csv_str_to_df(demand_csv)
-    timesteps = csv_str_to_df(timesteps_csv)
+    snapshot_weights = csv_str_to_df(snapshot_weights_csv)
 
-    result = plot_dispatch(dispatch, demand, timesteps)
+    result = plot_dispatch(dispatch, demand, snapshot_weights)
 
     # Check structure - no node level, just investment_period and week_starting
     assert "2024" in result
@@ -262,14 +262,14 @@ def test_plot_dispatch_draws_the_energy_of_unequal_segments(csv_str_to_df):
         Load1,  SubA,  2025,               2024-07-01 02:00:00,  180
         Load1,  SubA,  2025,               2024-07-01 06:00:00,  300
     """)
-    timesteps = csv_str_to_df("""
+    snapshot_weights = csv_str_to_df("""
         investment_period,  timestep,             duration_hours
         2025,               2024-07-01 00:30:00,  0.5
         2025,               2024-07-01 02:00:00,  1.5
         2025,               2024-07-01 06:00:00,  4.0
     """)
 
-    result = plot_dispatch(dispatch, demand, timesteps)
+    result = plot_dispatch(dispatch, demand, snapshot_weights)
 
     # Coal: 100 x 0.5 + 200 x 1.5 + 300 x 4 = 1550. Demand: 140 x 0.5 +
     # 180 x 1.5 + 300 x 4 = 1540. The battery discharges 40 MW for the first
@@ -314,7 +314,7 @@ def test_plot_dispatch_with_geography_draws_the_energy_of_unequal_segments(
         RegionA,        2025,               2024-07-01 02:00:00,  30,          20,          10
         RegionA,        2025,               2024-07-01 06:00:00,  0,           40,          -40
     """)
-    timesteps = csv_str_to_df("""
+    snapshot_weights = csv_str_to_df("""
         investment_period,  timestep,             duration_hours
         2025,               2024-07-01 00:30:00,  0.5
         2025,               2024-07-01 02:00:00,  1.5
@@ -324,7 +324,7 @@ def test_plot_dispatch_with_geography_draws_the_energy_of_unequal_segments(
     result = plot_dispatch(
         dispatch,
         demand,
-        timesteps,
+        snapshot_weights,
         regions_and_zones_mapping,
         geography_level="nem_region_id",
         transmission_flows=transmission_flows,
