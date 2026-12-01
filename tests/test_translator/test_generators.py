@@ -1399,3 +1399,47 @@ def test_create_pypsa_friendly_new_entrant_generator_timeseries(tmp_path):
     got_trace = pd.read_parquet(tmp_path / Path("wind_traces/Wind_Q1_WM.parquet"))
 
     pd.testing.assert_frame_equal(expected_trace, got_trace)
+
+
+def test_translate_new_entrant_generators_leaves_input_table_unchanged(
+    sample_generator_translator_tables,
+):
+    """The translator works on a copy, so the caller's new_entrant_generators table
+    keeps its sub_region_id values, including for generators in a REZ."""
+    new_entrant_generators = pd.DataFrame(
+        {
+            "generator_name": ["CCGT", "Wind"],
+            "technology_type": ["CCGT", "Wind"],
+            "region_id": ["QLD", "QLD"],
+            "sub_region_id": ["CQ", "SQ"],
+            "fuel_type": ["Gas", "Wind"],
+            "fuel_cost_mapping": ["QLD new CCGT", "Wind"],
+            "fom_$/kw/annum": [10.0, 25.0],
+            "vom_$/mwh_sent_out": [4.0, 0.0],
+            "heat_rate_gj/mwh": [7.2, 0.0],
+            "lifetime": [40, 30],
+            "connection_cost_technology": ["CCGT", "Wind"],
+            "connection_cost_rez/_region_id": ["QLD", "Wide Bay"],
+            "technology_specific_lcf_%": [100.0, 103.0],
+            # Wind_Q7_WM is in REZ Q7, so its bus becomes Q7.
+            "rez_id": [None, "Q7"],
+            "generator": ["CCGT_CQ", "Wind_Q7_WM"],
+            "isp_resource_type": ["CCGT", "WM"],
+        }
+    )
+    ispypsa_tables = {
+        "new_entrant_generators": new_entrant_generators,
+        **{
+            k: sample_generator_translator_tables[k]
+            for k in [
+                "new_entrant_build_costs",
+                "new_entrant_wind_and_solar_connection_costs",
+                "new_entrant_non_vre_connection_costs",
+            ]
+        },
+    }
+    expected = new_entrant_generators.copy()
+
+    _translate_new_entrant_generators(ispypsa_tables, [2025], wacc=0.07)
+
+    pd.testing.assert_frame_equal(ispypsa_tables["new_entrant_generators"], expected)

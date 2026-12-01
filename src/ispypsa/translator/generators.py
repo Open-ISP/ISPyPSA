@@ -139,7 +139,7 @@ def _translate_new_entrant_generators(
         `pd.DataFrame`: `PyPSA` style new entrant generator attributes in tabular format.
     """
 
-    new_entrant_generators = ispypsa_tables["new_entrant_generators"]
+    new_entrant_generators = ispypsa_tables["new_entrant_generators"].copy()
     if new_entrant_generators.empty:
         # TODO: log
         # raise error?
