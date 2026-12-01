@@ -71,6 +71,35 @@ def test_translate_ecaa_generators(csv_str_to_df, translated_generator_column_or
     )
 
 
+def test_translate_ecaa_generators_lifetime_runs_from_build_year(csv_str_to_df):
+    """An existing, committed or anticipated generator's lifetime runs from its
+    build year to its closure year."""
+    ecaa_generators = csv_str_to_df("""
+        generator,        technology_type,       sub_region_id,  rez_id,  fuel_type,    fuel_cost_mapping,  vom_$/mwh_sent_out,  heat_rate_gj/mwh,  maximum_capacity_mw,  commissioning_date,  closure_year
+        Bayswater,        Steam__Sub__Critical,  CNSW,           ,        Black__Coal,  Bayswater,          2.5,                 9.8,               660.0,                ,                    2031
+        Committed__OCGT,  OCGT,                  CNSW,           ,        Gas,          NSW__new__OCGT,     10.0,                12.0,              300.0,                2027-12-01,          2040
+    """)
+
+    result = _translate_ecaa_generators(
+        {"ecaa_generators": ecaa_generators}, investment_periods=[2025, 2030]
+    )
+
+    # Bayswater has no commissioning date, so it is built the year before the first
+    # investment period: 2031 - 2024 = 7. Committed OCGT is commissioned in December
+    # 2027 (FY2028): 2040 - 2028 = 12.
+    expected = csv_str_to_df("""
+        name,             build_year,  lifetime
+        Bayswater,        2024,        7.0
+        Committed__OCGT,  2028,        12.0
+    """)
+    pd.testing.assert_frame_equal(
+        result[["name", "build_year", "lifetime"]]
+        .sort_values("name")
+        .reset_index(drop=True),
+        expected,
+    )
+
+
 def test_translate_ecaa_generators_region_handling(csv_str_to_df):
     """Test that the function correctly handles different region settings."""
     # Set up input data

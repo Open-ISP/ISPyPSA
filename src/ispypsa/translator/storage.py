@@ -43,18 +43,12 @@ def _translate_ecaa_batteries(
         `pd.DataFrame`: `PyPSA` style ECAA battery attributes in tabular format.
     """
 
-    ecaa_batteries = ispypsa_tables["ecaa_batteries"]
+    ecaa_batteries = ispypsa_tables["ecaa_batteries"].copy()
     if ecaa_batteries.empty:
         logging.warning(
             "Templated table 'ecaa_batteries' is empty - no ECAA batteries will be included in this model."
         )
         return pd.DataFrame()
-
-    # calculate lifetime based on expected closure_year - build_year:
-    ecaa_batteries["lifetime"] = ecaa_batteries["closure_year"].map(
-        lambda x: float(x - investment_periods[0]) if x > 0 else np.inf
-    )
-    ecaa_batteries = ecaa_batteries[ecaa_batteries["lifetime"] > 0].copy()
 
     battery_attributes = _ECAA_BATTERY_ATTRIBUTES.copy()
     # Decide which column to rename to be the bus column.
@@ -80,6 +74,14 @@ def _translate_ecaa_batteries(
         default_build_year=investment_periods[0],
         year_type=year_type,
     )
+    # Lifetime runs from the build year (now held in commissioning_date) to the
+    # closure year. A unit with no closure year (-1 or blank) has no end.
+    ecaa_batteries["lifetime"] = (
+        (ecaa_batteries["closure_year"] - ecaa_batteries["commissioning_date"])
+        .where(ecaa_batteries["closure_year"] > 0, np.inf)
+        .astype(float)
+    )
+    ecaa_batteries = ecaa_batteries[ecaa_batteries["lifetime"] > 0].copy()
 
     ecaa_batteries["p_nom_extendable"] = False
     ecaa_batteries["capital_cost"] = 0.0

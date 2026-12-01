@@ -128,6 +128,7 @@ def test_translate_ecaa_batteries_lifetime_calculation(csv_str_to_df):
     Battery1,     CNSW,          NSW,       ,       2020-01-01,         2040,         100,                  95.0,                   95.0,                       4,                      Battery,    Battery__Storage__4h
     Battery2,     CNSW,          NSW,       ,       2022-07-01,         2045,         200,                  90.0,                   90.0,                       2,                      Battery,    Battery__Storage__2h
     Battery3,     CNSW,          NSW,       ,       2010-04-01,         2020,         300,                  92.0,                   92.0,                       8,                      Battery,    Battery__Storage__8h
+    Battery4,     CNSW,          NSW,       ,       2027-12-01,         2040,         400,                  92.0,                   92.0,                       4,                      Battery,    Battery__Storage__4h
     """
 
     ispypsa_tables = {"ecaa_batteries": csv_str_to_df(ecaa_batteries_csv)}
@@ -137,10 +138,13 @@ def test_translate_ecaa_batteries_lifetime_calculation(csv_str_to_df):
 
     # Battery3 should be filtered out (closure_year < investment_period)
     # build_year now clipped so earliest possible build year is investment_period[0], i.e. 2025 here
+    # Battery4 is commissioned in December 2027 (FY2028), so its lifetime runs from
+    # 2028: 2040 - 2028 = 12.
     expected_result_csv = """
     name,       bus,    p_nom,      p_nom_extendable,   carrier,    max_hours,  capital_cost,   build_year, lifetime,   cyclic_state_of_charge_per_period, efficiency_store,   efficiency_dispatch,    isp_resource_type,      isp_rez_id
     Battery1,   CNSW,   100.0,      False,              Battery,    4,          0.0,            2025,       15,         True,                   0.95,               0.95,                   Battery__Storage__4h,
     Battery2,   CNSW,   200.0,      False,              Battery,    2,          0.0,            2025,       20,         True,                   0.90,               0.90,                   Battery__Storage__2h,
+    Battery4,   CNSW,   400.0,      False,              Battery,    4,          0.0,            2028,       12,         True,                   0.92,               0.92,                   Battery__Storage__4h,
     """
     expected_result = csv_str_to_df(expected_result_csv)
 

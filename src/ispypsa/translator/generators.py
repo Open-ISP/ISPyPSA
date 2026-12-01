@@ -53,17 +53,11 @@ def _translate_ecaa_generators(
         `pd.DataFrame`: `PyPSA` style ECAA generator attributes in tabular format.
     """
 
-    ecaa_generators = ispypsa_tables["ecaa_generators"]
+    ecaa_generators = ispypsa_tables["ecaa_generators"].copy()
     if ecaa_generators.empty:
         # TODO: log
         # raise error?
         return pd.DataFrame()
-
-    # calculate lifetime based on expected closure_year - build_year:
-    ecaa_generators["lifetime"] = ecaa_generators["closure_year"].map(
-        lambda x: float(x - investment_periods[0] + 1) if x > 0 else np.inf
-    )
-    ecaa_generators = ecaa_generators[ecaa_generators["lifetime"] > 0].copy()
 
     gen_attributes = _ECAA_GENERATOR_ATTRIBUTES.copy()
     # Decide which column to rename to be the bus column.
@@ -89,6 +83,15 @@ def _translate_ecaa_generators(
         default_build_year=investment_periods[0] - 1,
         year_type=year_type,
     )
+    # Lifetime runs from the build year (now held in commissioning_date) to the
+    # closure year. A unit with no closure year (-1 or blank) has no end.
+    ecaa_generators["lifetime"] = (
+        (ecaa_generators["closure_year"] - ecaa_generators["commissioning_date"])
+        .where(ecaa_generators["closure_year"] > 0, np.inf)
+        .astype(float)
+    )
+    ecaa_generators = ecaa_generators[ecaa_generators["lifetime"] > 0].copy()
+
     # Add marginal_cost col with a string mapping to the name of parquet file
     ecaa_generators["marginal_cost"] = ecaa_generators["generator"].apply(
         lambda gen_name: _snakecase_string(re.sub(r"[/\\]", " ", gen_name))
