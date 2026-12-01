@@ -611,11 +611,11 @@ def test_create_vre_build_limit_constraints_basic(csv_str_to_df):
 
     # Input: generators in REZs
     generators_csv = """
-    name,               bus,    carrier,    p_nom,  p_nom_extendable,   build_year,     isp_resource_type
-    wind_REZ1_2025,     REZ1,   Wind,       0,      True,               2025,           WH
-    wind_REZ1_2030,     REZ1,   Wind,       0,      True,               2030,           WH
-    wind_REZ2_2025,     REZ2,   Wind,       0,      True,               2025,           WM
-    solar_REZ1_2025,    REZ1,   Solar,      0,      True,               2025,           SAT
+    name,               bus,    carrier,    p_nom,  p_nom_extendable,   build_year,     isp_resource_type,  isp_rez_id
+    wind_REZ1_2025,     REZ1,   Wind,       0,      True,               2025,           WH,                 REZ1
+    wind_REZ1_2030,     REZ1,   Wind,       0,      True,               2030,           WH,                 REZ1
+    wind_REZ2_2025,     REZ2,   Wind,       0,      True,               2025,           WM,                 REZ2
+    solar_REZ1_2025,    REZ1,   Solar,      0,      True,               2025,           SAT,                REZ1
     """
     generators = csv_str_to_df(generators_csv)
 
@@ -742,9 +742,9 @@ def test_create_vre_build_limit_constraints_offshore_wind(csv_str_to_df):
 
     # Input: generators in REZs
     generators_csv = """
-    name,               bus,    carrier,    p_nom,  p_nom_extendable,   build_year,     isp_resource_type
-    WFL_REZ1_2025,      REZ1,   Wind,       0,      True,               2025,           WFL
-    WFX_REZ1_2030,      REZ1,   Wind,       0,      True,               2030,           WFX
+    name,               bus,    carrier,    p_nom,  p_nom_extendable,   build_year,     isp_resource_type,  isp_rez_id
+    WFL_REZ1_2025,      REZ1,   Wind,       0,      True,               2025,           WFL,                REZ1
+    WFX_REZ1_2030,      REZ1,   Wind,       0,      True,               2030,           WFX,                REZ1
     """
     generators = csv_str_to_df(generators_csv)
 
@@ -815,10 +815,10 @@ def test_create_vre_build_limit_constraints_land_use_limit_excludes_offshore_win
     """)
     # Only wind_wh_n10_2025 (onshore) falls under the 0 MW land-use limit.
     generators = csv_str_to_df("""
-        name,               bus,  carrier,  p_nom_extendable,  isp_resource_type
-        wind_wfl_n10_2025,  N10,  Wind,     True,              WFL
-        wind_wfx_n10_2030,  N10,  Wind,     True,              WFX
-        wind_wh_n10_2025,   N10,  Wind,     True,              WH
+        name,               bus,  carrier,  p_nom_extendable,  isp_resource_type,  isp_rez_id
+        wind_wfl_n10_2025,  N10,  Wind,     True,              WFL,                N10
+        wind_wfx_n10_2030,  N10,  Wind,     True,              WFX,                N10
+        wind_wh_n10_2025,   N10,  Wind,     True,              WH,                 N10
     """)
 
     lhs, rhs, _ = _create_vre_build_and_resource_limit_constraints(
@@ -885,9 +885,9 @@ def test_create_vre_build_limit_constraints_no_matching_generators(csv_str_to_df
 
     # Input: generators not in REZs or not matching constraint types
     generators_csv = """
-    name,           bus,    carrier,    p_nom,  p_nom_extendable,   build_year, isp_resource_type
-    wind_REZ3_2025, REZ3,   Wind,       0,      True,               2025,       WH
-    other_gen_2025, REZ1,   Gas,        0,      True,               2025,       Gas
+    name,           bus,    carrier,    p_nom,  p_nom_extendable,   build_year, isp_resource_type,  isp_rez_id
+    wind_REZ3_2025, REZ3,   Wind,       0,      True,               2025,       WH,                 REZ3
+    other_gen_2025, REZ1,   Gas,        0,      True,               2025,       Gas,                REZ1
     """
     generators = csv_str_to_df(generators_csv)
 
@@ -907,3 +907,54 @@ def test_create_vre_build_limit_constraints_no_matching_generators(csv_str_to_df
 
     # Dummy generators should not be returned either:
     assert dummy_generators is None
+
+
+def test_create_vre_build_limit_constraints_rezs_attached_to_parent_node(
+    csv_str_to_df,
+):
+    """REZ build limits still apply when REZs are attached to their parent node, where
+    a REZ generator's bus is its sub-region and its REZ is only in isp_rez_id."""
+    # The onshore and solar resource limits and the offshore limits are blank, so
+    # only the land-use limits add constraints.
+    renewable_energy_zones = csv_str_to_df("""
+        rez_id,  wind_generation_total_limits_mw_high,  wind_generation_total_limits_mw_medium,  solar_pv_plus_solar_thermal_limits_mw_solar,  wind_generation_total_limits_mw_offshore_floating,  wind_generation_total_limits_mw_offshore_fixed,  land_use_limits_mw_wind,  land_use_limits_mw_solar,  rez_resource_limit_violation_penalty_factor_$/mw
+        N3,      ,                                      ,                                        ,                                             ,                                                   ,                                                2300.0,                   6000.0,
+    """)
+    # wind_n3_wh and solar_n3_sat are in REZ N3 but sit on the CNSW bus.
+    # ccgt_cnsw isn't in a REZ.
+    generators = csv_str_to_df("""
+        name,              bus,   carrier,  p_nom_extendable,  isp_resource_type,  isp_rez_id
+        wind_n3_wh_2025,   CNSW,  Wind,     True,              WH,                 N3
+        solar_n3_sat_2025, CNSW,  Solar,    True,              SAT,                N3
+        ccgt_cnsw_2025,    CNSW,  Gas,      True,              CCGT,
+    """)
+
+    lhs, rhs, _ = _create_vre_build_and_resource_limit_constraints(
+        renewable_energy_zones,
+        generators,
+        investment_periods=[2025],
+        wacc=0.07,
+        asset_lifetime=30,
+    )
+
+    expected_lhs = csv_str_to_df("""
+        constraint_name,       variable_name,      component,  attribute,  coefficient
+        N3_Solar_build_limit,  solar_n3_sat_2025,  Generator,  p_nom,      1
+        N3_Wind_build_limit,   wind_n3_wh_2025,    Generator,  p_nom,      1
+    """)
+    pd.testing.assert_frame_equal(
+        lhs.sort_values("constraint_name").reset_index(drop=True),
+        expected_lhs,
+        check_dtype=False,
+    )
+
+    expected_rhs = csv_str_to_df("""
+        constraint_name,       rhs,     constraint_type
+        N3_Solar_build_limit,  6000.0,  <=
+        N3_Wind_build_limit,   2300.0,  <=
+    """)
+    pd.testing.assert_frame_equal(
+        rhs.sort_values("constraint_name").reset_index(drop=True),
+        expected_rhs,
+        check_dtype=False,
+    )

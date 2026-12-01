@@ -1004,7 +1004,9 @@ def _create_vre_constraint_lhs_rhs(
             build or resource limits, with columns `'constraint_name'` and `'rez_id'`
             and columns matching the `constraint_filter_col` and `rhs_constraint_col`.
         generators : pd.DataFrame containing the PyPSA-friendly generators and their
-            relevant attributes.
+            relevant attributes. A generator is matched to a REZ by its `isp_rez_id`,
+            not its `bus`, so the limits also apply when REZs are attached to their
+            parent node.
         constraint_filter_col : str specifying the column name in `generators` on which
             to filter, one of:
                 `'isp_resource_type'`: to apply the constraint to generators with the same
@@ -1047,7 +1049,7 @@ def _create_vre_constraint_lhs_rhs(
         constrained_generators = generators.loc[
             (
                 (generators[constraint_filter_col] == row[constraint_filter_col])
-                & (generators["bus"] == row["rez_id"])
+                & (generators["isp_rez_id"] == row["rez_id"])
                 & (generators["p_nom_extendable"] == True)
                 & ~generators["isp_resource_type"].isin(excluded_resource_types)
             ),
