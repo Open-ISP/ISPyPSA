@@ -1,5 +1,6 @@
 import re
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -384,6 +385,19 @@ def test_rez_name_to_id_mapping_empty_input():
     expected = pd.Series([], dtype=object)
 
     # Check the result
+    pd.testing.assert_series_equal(result, expected)
+
+
+def test_rez_name_to_id_mapping_keeps_blanks_alongside_a_fuzzy_repair():
+    series = pd.Series(["Hunter Central Coast", np.nan, "Hunter-Central Coast"])
+    renewable_energy_zones = pd.DataFrame(
+        {"ID": ["N9", "N10"], "Name": ["Hunter-Central Coast", "Hunter Coast"]}
+    )
+
+    result = _rez_name_to_id_mapping(series, "rez_location", renewable_energy_zones)
+
+    # The blank stays blank, and the misspelt name maps to N9, not N10 (Hunter Coast)
+    expected = pd.Series(["N9", np.nan, "N9"])
     pd.testing.assert_series_equal(result, expected)
 
 

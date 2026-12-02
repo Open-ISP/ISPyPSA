@@ -1023,9 +1023,10 @@ def _rez_name_to_id_mapping(
         regex=True,
     )
     # fuzzy match series to REZ names to make sure they are consistent - but only
-    # for not-exact matches that already exist, to avoid skipping necessary fixes:
+    # for not-exact matches that already exist, to avoid skipping necessary fixes.
+    # Blanks (units outside any REZ) are left out of the fuzzy match:
     where_not_existing_match_str = series_fixed_rez_names.apply(
-        lambda x: x not in rez_name_to_id.keys()
+        lambda x: pd.notna(x) and x not in rez_name_to_id.keys()
     )
 
     series_fixed_rez_names.loc[where_not_existing_match_str] = _fuzzy_match_names(
