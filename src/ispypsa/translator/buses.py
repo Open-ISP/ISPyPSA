@@ -67,7 +67,7 @@ def create_pypsa_friendly_bus_demand_timeseries(
     trace_data_path: Path | str,
     scenario: str,
     regional_granularity: str,
-    reference_year_mapping: dict[int:int],
+    reference_year_mapping: dict[int, int],
     year_type: Literal["fy", "calendar"],
 ) -> dict[str, pd.DataFrame]:
     """Gets trace data for operational demand by constructing a timeseries from the
@@ -82,7 +82,7 @@ def create_pypsa_friendly_bus_demand_timeseries(
         scenario: str, ISP scenario to use demand traces from
         regional_granularity: Regional granularity of the nodes obtained from the model
             configuration. Defaults to "sub_regions".
-        reference_year_mapping: dict[int: int], mapping model years to trace data
+        reference_year_mapping: dict[int, int], mapping model years to trace data
             reference years
         year_type: str, 'fy' or 'calendar', if 'fy' then time filtering is by financial
             year with start_year and end_year specifiying the financial year to return

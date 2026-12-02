@@ -23,7 +23,7 @@ from ispypsa.pypsa_build.storage import _add_batteries_to_network
 
 
 def build_pypsa_network(
-    pypsa_friendly_tables: dict[str : pd.DataFrame],
+    pypsa_friendly_tables: dict[str, pd.DataFrame],
     path_to_pypsa_friendly_timeseries_data: Path,
 ):
     """Creates a `pypsa.Network` based on set of pypsa friendly input tables.
