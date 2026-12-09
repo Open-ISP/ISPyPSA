@@ -48,8 +48,9 @@ def optimize_with_rolling_horizon(
     Storage levels are tracked across windows. Each storage unit starts the first
     window half full and starts every later window at the level it reached just
     before that window. To do this the network's storage units are changed in
-    place: `cyclic_state_of_charge` is set to False and `state_of_charge_initial`
-    to half of `p_nom` x `max_hours`. Call
+    place: `cyclic_state_of_charge` and `cyclic_state_of_charge_per_period` are
+    set to False and `state_of_charge_initial` to half of `p_nom` x `max_hours`.
+    Call
     `network.optimize.fix_optimal_capacities()` first, so that `p_nom` holds the
     capacity that was built.
 
@@ -150,21 +151,25 @@ def _track_state_of_charge_across_windows(network: pypsa.Network) -> None:
 
     Before each window after the first, PyPSA sets state_of_charge_initial to
     the level the storage unit reached just before that window. A unit with
-    cyclic_state_of_charge=True ignores that value: it picks its own starting
-    level for each window and returns to it by the window's end. Turning the
-    cycling off makes each window start from the carried level. The value set
-    here is only used by the first window.
+    either cycling flag on ignores that value: it picks its own starting level
+    for each window and returns to it by the window's end.
+    cyclic_state_of_charge cycles over all of the window's snapshots, and
+    cyclic_state_of_charge_per_period (which the translator sets on every
+    battery) cycles over the window's snapshots in each investment period.
+    Turning both off makes each window start from the carried level. The value
+    set here is only used by the first window.
 
     I/O Example:
         network.storage_units:
-            name     p_nom  max_hours  cyclic_state_of_charge  state_of_charge_initial
-            battery  5      8          True                    0
+            name     p_nom  max_hours  cyclic_state_of_charge  cyclic_state_of_charge_per_period  state_of_charge_initial
+            battery  5      8          False                   True                               0
 
         network.storage_units afterwards:
-            name     p_nom  max_hours  cyclic_state_of_charge  state_of_charge_initial
-            battery  5      8          False                   20                       # 0.5 x 5 x 8
+            name     p_nom  max_hours  cyclic_state_of_charge  cyclic_state_of_charge_per_period  state_of_charge_initial
+            battery  5      8          False                   False                              20                       # 0.5 x 5 x 8
     """
     storage_units = network.storage_units
     energy_capacity = storage_units["p_nom"] * storage_units["max_hours"]
     storage_units["cyclic_state_of_charge"] = False
+    storage_units["cyclic_state_of_charge_per_period"] = False
     storage_units["state_of_charge_initial"] = 0.5 * energy_capacity

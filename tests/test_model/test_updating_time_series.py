@@ -563,3 +563,102 @@ def test_update_timeseries_applies_operational_snapshot_weightings(
     pd.testing.assert_frame_equal(
         network.snapshot_weightings.reset_index(), expected_weightings
     )
+
+
+def test_update_timeseries_applies_operational_marginal_costs(csv_str_to_df, tmp_path):
+    """A generator whose marginal_cost names a time series file takes its marginal
+    costs from the operational time series files, at every operational snapshot.
+    """
+    capacity_expansion_marginal_costs_dir = (
+        tmp_path / "capacity_expansion" / "marginal_cost_timeseries"
+    )
+    operational_marginal_costs_dir = (
+        tmp_path / "operational" / "marginal_cost_timeseries"
+    )
+    capacity_expansion_marginal_costs_dir.mkdir(parents=True)
+    operational_marginal_costs_dir.mkdir(parents=True)
+
+    capacity_expansion_snapshots = csv_str_to_df("""
+        investment_periods,  snapshots,            objective,  generators,  stores
+        2025,                2025-01-01 01:00:00,  4380.0,     4380.0,      1.0
+        2025,                2025-01-01 02:00:00,  4380.0,     4380.0,      1.0
+    """)
+
+    # The first snapshot is also a capacity expansion snapshot; the other two are not.
+    operational_snapshots = csv_str_to_df("""
+        investment_periods,  snapshots,            objective,  generators,  stores
+        2025,                2025-01-01 01:00:00,  2920.0,     2920.0,      1.0
+        2025,                2025-01-08 01:00:00,  2920.0,     2920.0,      1.0
+        2025,                2025-01-08 02:00:00,  2920.0,     2920.0,      1.0
+    """)
+
+    # The marginal_cost "gas" names the file gas.parquet.
+    generators = csv_str_to_df("""
+        name,  carrier,  bus,   p_nom,  p_nom_extendable,  marginal_cost
+        gas,   Gas,      bus1,  200,    False,             gas
+    """)
+
+    pypsa_friendly_inputs = {
+        "snapshots": capacity_expansion_snapshots,
+        "buses": csv_str_to_df("""
+            name
+            bus1
+        """),
+        "generators": generators,
+        "investment_period_weights": csv_str_to_df("""
+            period,  years,  objective
+            2025,    1,      1
+        """),
+        "custom_constraints_lhs": pd.DataFrame(),
+        "custom_constraints_rhs": pd.DataFrame(),
+    }
+
+    capacity_expansion_marginal_costs = csv_str_to_df("""
+        investment_periods,  snapshots,            marginal_cost
+        2025,                2025-01-01 01:00:00,  80.0
+        2025,                2025-01-01 02:00:00,  80.0
+    """)
+    capacity_expansion_marginal_costs["snapshots"] = pd.to_datetime(
+        capacity_expansion_marginal_costs["snapshots"]
+    )
+    capacity_expansion_marginal_costs.to_parquet(
+        capacity_expansion_marginal_costs_dir / "gas.parquet"
+    )
+
+    network = build_pypsa_network(
+        pypsa_friendly_inputs, tmp_path / "capacity_expansion"
+    )
+
+    # A different value at each snapshot, so the result shows that every value,
+    # including the one at the shared snapshot, comes from the operational file.
+    operational_marginal_costs = csv_str_to_df("""
+        investment_periods,  snapshots,            marginal_cost
+        2025,                2025-01-01 01:00:00,  81.0
+        2025,                2025-01-08 01:00:00,  82.0
+        2025,                2025-01-08 02:00:00,  83.0
+    """)
+    operational_marginal_costs["snapshots"] = pd.to_datetime(
+        operational_marginal_costs["snapshots"]
+    )
+    operational_marginal_costs.to_parquet(
+        operational_marginal_costs_dir / "gas.parquet"
+    )
+
+    update_network_timeseries(
+        network, pypsa_friendly_inputs, operational_snapshots, tmp_path / "operational"
+    )
+
+    expected_marginal_costs = csv_str_to_df("""
+        period,  timestep,             gas
+        2025,    2025-01-01 01:00:00,  81.0
+        2025,    2025-01-08 01:00:00,  82.0
+        2025,    2025-01-08 02:00:00,  83.0
+    """)
+    expected_marginal_costs["timestep"] = pd.to_datetime(
+        expected_marginal_costs["timestep"]
+    )
+    pd.testing.assert_frame_equal(
+        network.generators_t.marginal_cost.reset_index(),
+        expected_marginal_costs,
+        check_names=False,
+    )

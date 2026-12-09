@@ -237,7 +237,7 @@ def create_pypsa_friendly_inputs(
     translated_new_entrant_generators = _translate_new_entrant_generators(
         ispypsa_tables,
         config.temporal.capacity_expansion.investment_periods,
-        config.discount_rate,
+        config.wacc,
         config.network.nodes.regional_granularity,
         config.network.nodes.rezs,
     )
@@ -266,7 +266,7 @@ def create_pypsa_friendly_inputs(
     translated_new_entrant_batteries = _translate_new_entrant_batteries(
         ispypsa_tables,
         config.temporal.capacity_expansion.investment_periods,
-        config.discount_rate,
+        config.wacc,
         config.network.nodes.regional_granularity,
         config.network.nodes.rezs,
     )

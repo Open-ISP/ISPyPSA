@@ -142,6 +142,55 @@ def test_create_pypsa_inputs_template_sub_regions(
     assert "Central-West Orana REZ" in pypsa_tables["buses"]["name"].values
 
 
+def test_create_pypsa_friendly_inputs_annuitises_new_entrant_costs_with_wacc(
+    csv_str_to_df,
+    sample_model_config: ModelConfig,
+    sample_ispypsa_tables: dict[str, pd.DataFrame],
+):
+    """New entrant generator and battery build costs are spread over each unit's
+    lifetime at config.wacc, not config.discount_rate."""
+    # sample_model_config has wacc 0.06 and discount_rate 0.05.
+    pypsa_tables = create_pypsa_friendly_inputs(
+        sample_model_config, sample_ispypsa_tables
+    )
+
+    generators = pypsa_tables["generators"]
+    ccgt = generators.loc[generators["name"].str.startswith("ccgt_cnsw")]
+    # ccgt_cnsw_2026: (1,800,000 build cost x 100% LCF + 85,000 connection cost)
+    # spread over its 40-year lifetime at 6% is 125,280 a year, plus 12,000 fixed
+    # O&M. At the 5% discount rate it would be 109,854 + 12,000 = 121,854.
+    expected_ccgt = csv_str_to_df("""
+        name,            capital_cost
+        ccgt_cnsw_2026,  137280.00
+        ccgt_cnsw_2028,  130633.84
+    """)
+    pd.testing.assert_frame_equal(
+        ccgt[["name", "capital_cost"]].reset_index(drop=True),
+        expected_ccgt,
+        rtol=1e-6,
+    )
+
+    batteries = pypsa_tables["batteries"]
+    new_batteries = batteries.loc[batteries["name"].str.startswith("NewBattery")]
+    # NewBattery1_2026: (2,800,000 build cost x 100% LCF + 55,000 connection cost)
+    # spread over its 20-year lifetime at 6% is 248,912 a year, plus 10,000 fixed
+    # O&M. NewBattery2 differs only in its fixed O&M (7,000).
+    expected_new_batteries = csv_str_to_df("""
+        name,              capital_cost
+        NewBattery1_2026,  258911.91
+        NewBattery1_2028,  241475.00
+        NewBattery2_2026,  255911.91
+        NewBattery2_2028,  238475.00
+    """)
+    pd.testing.assert_frame_equal(
+        new_batteries[["name", "capital_cost"]]
+        .sort_values("name")
+        .reset_index(drop=True),
+        expected_new_batteries,
+        rtol=1e-6,
+    )
+
+
 def test_carbon_budgets_are_not_translated_from_the_old_table_format(
     csv_str_to_df,
     sample_model_config: ModelConfig,
@@ -212,6 +261,7 @@ class DummyConfigTwo:
     def __init__(self):
         # Default configuration that can be modified by tests
         self.scenario = "Step Change"
+        self.wacc = 0.07
         self.discount_rate = 0.05
         self.temporal = type(
             "obj",
@@ -310,7 +360,7 @@ def test_create_pypsa_friendly_timeseries_inputs_capacity_expansion(
     translated_new_entrant_generators = _translate_new_entrant_generators(
         sample_ispypsa_tables,
         config.temporal.capacity_expansion.investment_periods,
-        config.discount_rate,
+        config.wacc,
         config.network.nodes.regional_granularity,
     )
 
@@ -453,7 +503,7 @@ def test_create_pypsa_friendly_timeseries_inputs_operational(
     translated_new_entrant_generators = _translate_new_entrant_generators(
         sample_ispypsa_tables,
         config.temporal.capacity_expansion.investment_periods,
-        config.discount_rate,
+        config.wacc,
         config.network.nodes.regional_granularity,
     )
 
@@ -594,7 +644,7 @@ def test_create_pypsa_friendly_timeseries_inputs_with_tsam_segments(
             _translate_new_entrant_generators(
                 sample_ispypsa_tables,
                 config.temporal.capacity_expansion.investment_periods,
-                config.discount_rate,
+                config.wacc,
                 config.network.nodes.regional_granularity,
             ),
         ],

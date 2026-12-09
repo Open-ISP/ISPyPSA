@@ -47,12 +47,13 @@ def test_translate_ecaa_generators(csv_str_to_df, translated_generator_column_or
     # Call the function under test
     result = _translate_ecaa_generators(ispypsa_tables, investment_periods)
 
-    # Define expected output
+    # Define expected output. Bayswater and Tallawarra have a minimum load, but it
+    # isn't translated to p_min_pu.
     expected_output_csv = """
-    name,        p_nom,  p_min_pu,  build_year,  carrier,      lifetime,  isp_fuel_cost_mapping,  isp_vom_$/mwh_sent_out,  isp_heat_rate_gj/mwh,  bus,   marginal_cost,  p_nom_extendable,  capital_cost,  isp_technology_type,     isp_rez_id
-    Bayswater,   660.0,  0.227,     2024,        Black__Coal,  7.0,       Bayswater,              2.5,                     9.8,                   CNSW,  bayswater,      False,             0.0,           Steam__Sub__Critical,    NaN
-    Borumba,     200.0,  0.0,       2030,        Hydro,        Infinity,  Hydro,                  0.0,                     0.0,                   SQ,    borumba,        False,             0.0,           Pumped__Hydro,           NaN
-    Tallawarra,  420.0,  0.405,     2024,        Gas,          15.0,      Tallawarra,             3.5,                     7.2,                   SNSW,  tallawarra,     False,             0.0,           CCGT,                    NaN
+    name,        p_nom,  build_year,  carrier,      lifetime,  isp_fuel_cost_mapping,  isp_vom_$/mwh_sent_out,  isp_heat_rate_gj/mwh,  bus,   marginal_cost,  p_nom_extendable,  capital_cost,  isp_technology_type,     isp_rez_id
+    Bayswater,   660.0,  2024,        Black__Coal,  7.0,       Bayswater,              2.5,                     9.8,                   CNSW,  bayswater,      False,             0.0,           Steam__Sub__Critical,    NaN
+    Borumba,     200.0,  2030,        Hydro,        Infinity,  Hydro,                  0.0,                     0.0,                   SQ,    borumba,        False,             0.0,           Pumped__Hydro,           NaN
+    Tallawarra,  420.0,  2024,        Gas,          15.0,      Tallawarra,             3.5,                     7.2,                   SNSW,  tallawarra,     False,             0.0,           CCGT,                    NaN
     """
     expected_output = csv_str_to_df(expected_output_csv)
     expected_output = expected_output.replace("Infinity", np.inf)
@@ -67,6 +68,35 @@ def test_translate_ecaa_generators(csv_str_to_df, translated_generator_column_or
         check_like=True,
         check_exact=False,
         atol=1e-3,
+    )
+
+
+def test_translate_ecaa_generators_lifetime_runs_from_build_year(csv_str_to_df):
+    """An existing, committed or anticipated generator's lifetime runs from its
+    build year to its closure year."""
+    ecaa_generators = csv_str_to_df("""
+        generator,        technology_type,       sub_region_id,  rez_id,  fuel_type,    fuel_cost_mapping,  vom_$/mwh_sent_out,  heat_rate_gj/mwh,  maximum_capacity_mw,  commissioning_date,  closure_year
+        Bayswater,        Steam__Sub__Critical,  CNSW,           ,        Black__Coal,  Bayswater,          2.5,                 9.8,               660.0,                ,                    2031
+        Committed__OCGT,  OCGT,                  CNSW,           ,        Gas,          NSW__new__OCGT,     10.0,                12.0,              300.0,                2027-12-01,          2040
+    """)
+
+    result = _translate_ecaa_generators(
+        {"ecaa_generators": ecaa_generators}, investment_periods=[2025, 2030]
+    )
+
+    # Bayswater has no commissioning date, so it is built the year before the first
+    # investment period: 2031 - 2024 = 7. Committed OCGT is commissioned in December
+    # 2027 (FY2028): 2040 - 2028 = 12.
+    expected = csv_str_to_df("""
+        name,             build_year,  lifetime
+        Bayswater,        2024,        7.0
+        Committed__OCGT,  2028,        12.0
+    """)
+    pd.testing.assert_frame_equal(
+        result[["name", "build_year", "lifetime"]]
+        .sort_values("name")
+        .reset_index(drop=True),
+        expected,
     )
 
 
@@ -176,7 +206,8 @@ def test_translate_new_entrant_generators(
     # Call the function under test
     result = _translate_new_entrant_generators(ispypsa_tables, investment_periods, wacc)
 
-    # Define expected output
+    # Define expected output. The CCGT's 45% minimum stable level isn't translated to
+    # p_min_pu.
     expected_output = pd.DataFrame(
         {
             "name": [
@@ -187,7 +218,6 @@ def test_translate_new_entrant_generators(
             "p_nom": [0.0, 0.0, 0.0],
             # "p_nom_mod": [50, 0.0, 0.0],
             # "p_nom_max": [400, np.inf, np.inf],
-            "p_min_pu": [0.45, 0.0, 0.0],
             "build_year": [2025, 2025, 2025],
             "carrier": ["Gas", "Solar", "Wind"],
             "lifetime": [40, 30, 30],
@@ -1369,3 +1399,47 @@ def test_create_pypsa_friendly_new_entrant_generator_timeseries(tmp_path):
     got_trace = pd.read_parquet(tmp_path / Path("wind_traces/Wind_Q1_WM.parquet"))
 
     pd.testing.assert_frame_equal(expected_trace, got_trace)
+
+
+def test_translate_new_entrant_generators_leaves_input_table_unchanged(
+    sample_generator_translator_tables,
+):
+    """The translator works on a copy, so the caller's new_entrant_generators table
+    keeps its sub_region_id values, including for generators in a REZ."""
+    new_entrant_generators = pd.DataFrame(
+        {
+            "generator_name": ["CCGT", "Wind"],
+            "technology_type": ["CCGT", "Wind"],
+            "region_id": ["QLD", "QLD"],
+            "sub_region_id": ["CQ", "SQ"],
+            "fuel_type": ["Gas", "Wind"],
+            "fuel_cost_mapping": ["QLD new CCGT", "Wind"],
+            "fom_$/kw/annum": [10.0, 25.0],
+            "vom_$/mwh_sent_out": [4.0, 0.0],
+            "heat_rate_gj/mwh": [7.2, 0.0],
+            "lifetime": [40, 30],
+            "connection_cost_technology": ["CCGT", "Wind"],
+            "connection_cost_rez/_region_id": ["QLD", "Wide Bay"],
+            "technology_specific_lcf_%": [100.0, 103.0],
+            # Wind_Q7_WM is in REZ Q7, so its bus becomes Q7.
+            "rez_id": [None, "Q7"],
+            "generator": ["CCGT_CQ", "Wind_Q7_WM"],
+            "isp_resource_type": ["CCGT", "WM"],
+        }
+    )
+    ispypsa_tables = {
+        "new_entrant_generators": new_entrant_generators,
+        **{
+            k: sample_generator_translator_tables[k]
+            for k in [
+                "new_entrant_build_costs",
+                "new_entrant_wind_and_solar_connection_costs",
+                "new_entrant_non_vre_connection_costs",
+            ]
+        },
+    }
+    expected = new_entrant_generators.copy()
+
+    _translate_new_entrant_generators(ispypsa_tables, [2025], wacc=0.07)
+
+    pd.testing.assert_frame_equal(ispypsa_tables["new_entrant_generators"], expected)

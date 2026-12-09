@@ -209,3 +209,44 @@ def _update_generators_availability_timeseries(
         ),
         axis=1,
     )
+
+
+def _update_generators_marginal_cost_timeseries(
+    network: pypsa.Network,
+    generators: pd.DataFrame,
+    path_to_timeseries_data: Path,
+) -> None:
+    """Loads the marginal cost time series of each generator whose marginal_cost
+    names a time series file, from the files saved for the network's new snapshots.
+
+    Used when a capacity expansion network is turned into an operational one.
+    Changing the network's snapshots keeps the old marginal costs only at the
+    snapshots both phases share, and sets the rest to PyPSA's default of 0, so
+    every time-varying marginal cost has to be loaded again. A generator with a
+    constant (numeric) marginal_cost isn't affected by the change and is left as
+    it is.
+
+    I/O Example:
+        generators:
+            name             marginal_cost
+            gas              gas              # reads marginal_cost_timeseries/gas.parquet
+            unserved_energy  10000            # constant: left as it is
+
+        marginal_cost_timeseries/gas.parquet:
+            investment_periods  snapshots            marginal_cost
+            2025                2025-01-08 01:00:00  82.0
+            2025                2025-01-08 02:00:00  83.0
+
+        network.generators_t.marginal_cost afterwards:
+            period  timestep             gas
+            2025    2025-01-08 01:00:00  82.0
+            2025    2025-01-08 02:00:00  83.0
+    """
+    path_to_marginal_costs = path_to_timeseries_data / Path("marginal_cost_timeseries")
+    # Numbers can be read back as strings if the table has been saved to a csv.
+    generators = convert_to_numeric_if_possible(generators, cols=["marginal_cost"])
+    names_a_file = generators["marginal_cost"].apply(lambda cost: isinstance(cost, str))
+    for _, row in generators[names_a_file].iterrows():
+        network.generators_t.marginal_cost[row["name"]] = _get_marginal_cost_timeseries(
+            row["marginal_cost"], path_to_marginal_costs
+        )

@@ -53,17 +53,11 @@ def _translate_ecaa_generators(
         `pd.DataFrame`: `PyPSA` style ECAA generator attributes in tabular format.
     """
 
-    ecaa_generators = ispypsa_tables["ecaa_generators"]
+    ecaa_generators = ispypsa_tables["ecaa_generators"].copy()
     if ecaa_generators.empty:
         # TODO: log
         # raise error?
         return pd.DataFrame()
-
-    # calculate lifetime based on expected closure_year - build_year:
-    ecaa_generators["lifetime"] = ecaa_generators["closure_year"].map(
-        lambda x: float(x - investment_periods[0] + 1) if x > 0 else np.inf
-    )
-    ecaa_generators = ecaa_generators[ecaa_generators["lifetime"] > 0].copy()
 
     gen_attributes = _ECAA_GENERATOR_ATTRIBUTES.copy()
     # Decide which column to rename to be the bus column.
@@ -89,14 +83,20 @@ def _translate_ecaa_generators(
         default_build_year=investment_periods[0] - 1,
         year_type=year_type,
     )
+    # Lifetime runs from the build year (now held in commissioning_date) to the
+    # closure year. A unit with no closure year (-1 or blank) has no end.
+    ecaa_generators["lifetime"] = (
+        (ecaa_generators["closure_year"] - ecaa_generators["commissioning_date"])
+        .where(ecaa_generators["closure_year"] > 0, np.inf)
+        .astype(float)
+    )
+    ecaa_generators = ecaa_generators[ecaa_generators["lifetime"] > 0].copy()
+
     # Add marginal_cost col with a string mapping to the name of parquet file
     ecaa_generators["marginal_cost"] = ecaa_generators["generator"].apply(
         lambda gen_name: _snakecase_string(re.sub(r"[/\\]", " ", gen_name))
     )
 
-    ecaa_generators = ecaa_generators
-    # p_min_pu -> convert minimum_load_mw values to be per unit
-    ecaa_generators["minimum_load_mw"] /= ecaa_generators["maximum_capacity_mw"]
     ecaa_generators["p_nom_extendable"] = False
     ecaa_generators["capital_cost"] = 0.0
 
@@ -139,7 +139,7 @@ def _translate_new_entrant_generators(
         `pd.DataFrame`: `PyPSA` style new entrant generator attributes in tabular format.
     """
 
-    new_entrant_generators = ispypsa_tables["new_entrant_generators"]
+    new_entrant_generators = ispypsa_tables["new_entrant_generators"].copy()
     if new_entrant_generators.empty:
         # TODO: log
         # raise error?
@@ -205,9 +205,6 @@ def _translate_new_entrant_generators(
 
     # add a p_nom column set to 0.0 for all new entrants:
     gen_df_with_capital_costs["p_nom"] = 0.0
-
-    # Convert p_min_pu from percentage to float between 0-1:
-    gen_df_with_capital_costs["minimum_stable_level_%"] /= 100.0
     gen_df_with_capital_costs["p_nom_extendable"] = True
 
     # filter and rename columns to PyPSA format

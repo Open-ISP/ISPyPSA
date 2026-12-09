@@ -887,6 +887,7 @@ def _create_vre_build_and_resource_limit_constraints(
             generators,
             constraint_group_details["constraint_filter_col"],
             constraint_group_details["constraint_type"],
+            constraint_group_details["excluded_resource_types"],
         )
         _append_if_not_empty(lhs, constraint_group_lhs)
         _append_if_not_empty(rhs, constraint_group_rhs)
@@ -990,6 +991,7 @@ def _create_vre_constraint_lhs_rhs(
     generators: pd.DataFrame,
     constraint_filter_col: str,
     rhs_constraint_col: str,
+    excluded_resource_types: list[str],
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Create left-hand side and right-hand side DataFrames for VRE resource or
@@ -1002,7 +1004,9 @@ def _create_vre_constraint_lhs_rhs(
             build or resource limits, with columns `'constraint_name'` and `'rez_id'`
             and columns matching the `constraint_filter_col` and `rhs_constraint_col`.
         generators : pd.DataFrame containing the PyPSA-friendly generators and their
-            relevant attributes.
+            relevant attributes. A generator is matched to a REZ by its `isp_rez_id`,
+            not its `bus`, so the limits also apply when REZs are attached to their
+            parent node.
         constraint_filter_col : str specifying the column name in `generators` on which
             to filter, one of:
                 `'isp_resource_type'`: to apply the constraint to generators with the same
@@ -1012,6 +1016,10 @@ def _create_vre_constraint_lhs_rhs(
         rhs_constraint_col : str with the column name in `build_or_resource_limits`
             to use as the right-hand side of the constraint, one of `'resource_limit_mw'`
             or `'build_limit_mw'`.
+        excluded_resource_types : list of `isp_resource_type` values of generators to
+            leave out of the constraint even when they match on `constraint_filter_col`.
+            For example, `['WFX', 'WFL']` keeps offshore wind (carrier `'Wind'`) out of
+            the onshore wind land-use limit.
 
     Returns:
         lhs : dataframe with the left-hand side of the constraint with columns 'constraint_name',
@@ -1041,8 +1049,9 @@ def _create_vre_constraint_lhs_rhs(
         constrained_generators = generators.loc[
             (
                 (generators[constraint_filter_col] == row[constraint_filter_col])
-                & (generators["bus"] == row["rez_id"])
+                & (generators["isp_rez_id"] == row["rez_id"])
                 & (generators["p_nom_extendable"] == True)
+                & ~generators["isp_resource_type"].isin(excluded_resource_types)
             ),
             "name",
         ]

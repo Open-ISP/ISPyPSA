@@ -201,11 +201,11 @@ def test_rolling_horizon_tracks_state_of_charge_across_windows(csv_str_to_df):
     network.add("Load", "NQ_load", bus="NQ", p_set=snapshots["load"])
     network.add("Generator", "gas", bus="NQ", p_nom=100.0, marginal_cost=10.0)
     network.add("Generator", "peaker", bus="NQ", p_nom=100.0, marginal_cost=100.0)
-    # A 5 MW battery holding up to 20 MWh (4 hours). It is added with
-    # cyclic_state_of_charge=True, which is what the translator sets on every
-    # battery, so the test shows optimize_with_rolling_horizon turning it off.
-    # Left on, the battery would ignore the level carried from the previous
-    # window.
+    # A 5 MW battery holding up to 20 MWh (4 hours). It is added with both
+    # cycling flags on (the translator sets cyclic_state_of_charge_per_period),
+    # so the test shows optimize_with_rolling_horizon turning both off. Left on,
+    # either flag would make the battery ignore the level carried from the
+    # previous window.
     network.add(
         "StorageUnit",
         "battery",
@@ -213,6 +213,7 @@ def test_rolling_horizon_tracks_state_of_charge_across_windows(csv_str_to_df):
         p_nom=5.0,
         max_hours=4.0,
         cyclic_state_of_charge=True,
+        cyclic_state_of_charge_per_period=True,
     )
     tables = {
         "custom_constraints_rhs": pd.DataFrame(columns=_RHS_COLUMNS),
